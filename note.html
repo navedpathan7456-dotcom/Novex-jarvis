@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030912">
+<title>NOVEX JARVIS</title>
+
+<style>
+:root{
+  --cyan:#00efff;
+  --blue:#168bff;
+  --bg:#030912;
+  --panel:rgba(5,20,37,.85);
+  --border:rgba(0,239,255,.22);
+  --text:#e8faff;
+  --muted:#8ba9bb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(circle at 50% 35%,#08233c 0%,#030912 48%,#01040a 100%);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+  overflow-x:hidden;
+}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app{min-height:100vh}
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 25px;border-bottom:1px solid var(--border);
+  background:rgba(2,10,20,.8);backdrop-filter:blur(12px);
+}
+.logo{font-size:22px;font-weight:900;letter-spacing:4px;color:var(--cyan)}
+.header-status{font-size:11px;letter-spacing:2px;color:var(--cyan)}
+.layout{
+  display:grid;grid-template-columns:250px minmax(0,1fr) 270px;
+  gap:18px;padding:18px;max-width:1600px;margin:auto;
+}
+.panel{
+  border:1px solid var(--border);border-radius:15px;
+  background:var(--panel);padding:18px;
+  box-shadow:0 0 25px rgba(0,150,255,.05);
+}
+.panel-title{
+  font-size:12px;letter-spacing:2px;color:var(--cyan);
+  margin-bottom:15px;
+}
+.module{
+  padding:15px;margin-bottom:10px;border:1px solid var(--border);
+  border-radius:10px;background:rgba(0,100,180,.06);
+}
+.module strong{font-size:12px;letter-spacing:1px}
+.module small{display:block;color:var(--muted);margin-top:7px}
+.center{min-width:0}
+.core-section{
+  text-align:center;border:1px solid var(--border);
+  border-radius:16px;background:rgba(4,18,35,.55);
+  padding:24px 10px 20px;
+}
+.core{
+  width:220px;height:220px;margin:12px auto 20px;
+  border-radius:50%;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle,#0c3658 0%,#03111f 55%,#01060c 100%);
+  box-shadow:0 0 30px #008cff55,inset 0 0 30px #00e5ff22;
+}
+.core:before,.core:after{
+  content:"";position:absolute;border-radius:50%;
+  border:2px solid transparent;
+}
+.core:before{
+  inset:8px;border-top-color:var(--cyan);border-bottom-color:var(--blue);
+  animation:spin 5s linear infinite;
+}
+.core:after{
+  inset:22px;border-left-color:var(--cyan);border-right-color:var(--blue);
+  animation:spin 3s linear infinite reverse;
+}
+.core-inner{
+  width:95px;height:95px;border-radius:50%;
+  background:radial-gradient(circle,#b9ffff 0%,#00e5ff 18%,#168bff 48%,#041629 75%);
+  box-shadow:0 0 30px var(--cyan),0 0 70px #168bff66;
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.1);filter:brightness(1.4)}}
+.core-label{letter-spacing:4px;font-size:13px;color:var(--cyan)}
+.core-status{font-size:11px;color:var(--muted);margin-top:10px}
+.metrics{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:10px;margin-top:14px;
+}
+.metric{
+  border:1px solid var(--border);border-radius:10px;
+  padding:14px 5px;background:rgba(0,100,180,.06);
+}
+.metric strong{display:block;color:var(--cyan);font-size:16px}
+.metric span{font-size:10px;color:var(--muted);letter-spacing:1px}
+.chat-panel{margin-top:18px}
+.chat{
+  height:300px;overflow-y:auto;padding:5px;
+  display:flex;flex-direction:column;gap:12px;
+}
+.message{
+  max-width:90%;padding:12px;border-radius:12px;
+  font-size:14px;line-height:1.5;white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.user{
+  align-self:flex-end;background:rgba(22,139,255,.16);
+  border:1px solid #168bff55;
+}
+.bot{
+  align-self:flex-start;background:rgba(0,239,255,.06);
+  border:1px solid var(--border);
+}
+.message-label{
+  display:block;font-size:10px;letter-spacing:1px;
+  color:var(--cyan);margin-bottom:6px;
+}
+.input-row{display:flex;gap:8px;margin-top:12px}
+input,select{
+  color:var(--text);background:#061321;
+  border:1px solid var(--border);border-radius:10px;
+  padding:12px;outline:none;
+}
+input{flex:1;min-width:0}
+select{max-width:115px}
+input:focus,select:focus{border-color:var(--cyan)}
+.btn{
+  border:1px solid var(--border);border-radius:10px;
+  padding:12px;background:rgba(0,150,255,.12);
+  color:var(--cyan);font-weight:bold;
+  transition:.2s;
+}
+.btn:hover{background:rgba(0,239,255,.2);box-shadow:0 0 15px #00efff33}
+.btn.primary{background:rgba(0,239,255,.15)}
+.btn.danger{color:#ff8292;border-color:#ff829255}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.controls .btn{flex:1}
+.list{
+  display:flex;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid #0b2638;
+  font-size:12px;
+}
+.list span:last-child{color:var(--cyan)}
+.foot{
+  text-align:center;color:#57788c;
+  font-size:10px;letter-spacing:2px;padding:20px;
+}
+@media(max-width:1050px){
+  .layout{grid-template-columns:220px minmax(0,1fr)}
+  .right{grid-column:1/-1}
+  .right-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+}
+@media(max-width:700px){
+  header{padding:15px}
+  .logo{font-size:18px;letter-spacing:2px}
+  .header-status{font-size:9px}
+  .layout{display:flex;flex-direction:column;padding:10px}
+  .left,.right{width:100%}
+  .center{width:100%}
+  .core{width:190px;height:190px}
+  .chat{height:260px}
+  .right-grid{display:block}
+  .input-row{flex-wrap:wrap}
+  select{max-width:none;width:100%}
+}
+
+/* ===== NOVEX JARVIS: ULTIMATE HOLOGRAPHIC VISUAL UPGRADE ===== */
+html { scroll-behavior:smooth; }
+body {
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 18%,rgba(0,173,255,.17),transparent 42%),
+    radial-gradient(ellipse at 12% 75%,rgba(0,239,255,.08),transparent 35%),
+    radial-gradient(ellipse at 88% 68%,rgba(22,139,255,.10),transparent 38%),
+    linear-gradient(135deg,#01050c 0%,#041426 48%,#01050c 100%);
+}
+body:before {
+  content:"";
+  position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,210,255,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,210,255,.055) 1px,transparent 1px);
+  background-size:42px 42px;
+  mask-image:linear-gradient(to bottom,transparent 0%,black 22%,black 80%,transparent 100%);
+  animation:gridDrift 24s linear infinite;
+}
+body:after {
+  content:""; position:fixed; inset:0; z-index:8; pointer-events:none;
+  opacity:.15;
+  background:repeating-linear-gradient(to bottom,transparent 0px,transparent 3px,rgba(0,220,255,.12) 4px);
+  mix-blend-mode:screen;
+}
+@keyframes gridDrift { to { background-position:42px 42px; } }
+.app { position:relative; z-index:1; }
+.app:before {
+  content:""; position:fixed; width:55vw; height:55vw; max-width:650px; max-height:650px;
+  border:1px solid rgba(0,220,255,.08); border-radius:50%; left:50%; top:42%;
+  transform:translate(-50%,-50%); pointer-events:none; z-index:-1;
+  box-shadow:0 0 80px rgba(0,170,255,.05),inset 0 0 80px rgba(0,170,255,.04);
+  animation:ambientPulse 7s ease-in-out infinite;
+}
+@keyframes ambientPulse { 50% { opacity:.35; transform:translate(-50%,-50%) scale(1.08); } }
+header {
+  position:sticky; top:0; z-index:10;
+  border-bottom:1px solid rgba(0,239,255,.32);
+  box-shadow:0 8px 35px rgba(0,0,0,.28),0 1px 18px rgba(0,210,255,.08);
+}
+.logo {
+  text-shadow:0 0 8px rgba(0,239,255,.9),0 0 24px rgba(0,160,255,.55);
+  animation:logoGlow 3s ease-in-out infinite;
+}
+@keyframes logoGlow { 50% { text-shadow:0 0 14px #00efff,0 0 34px #168bff; } }
+.header-status:before {
+  content:""; display:inline-block; width:7px; height:7px; margin:0 9px 1px 0;
+  border-radius:50%; background:#39ffbd; box-shadow:0 0 10px #39ffbd;
+  animation:statusBlink 1.6s ease-in-out infinite;
+}
+@keyframes statusBlink { 50% { opacity:.35; } }
+.layout { position:relative; }
+.panel,.core-section {
+  position:relative; overflow:hidden;
+  border-color:rgba(0,225,255,.28);
+  background:linear-gradient(145deg,rgba(5,24,43,.88),rgba(2,10,22,.82));
+  box-shadow:0 12px 38px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.035),0 0 22px rgba(0,160,255,.055);
+  backdrop-filter:blur(14px);
+  animation:panelReveal .8s ease both;
+}
+.left { animation-delay:.08s; }
+.center { animation-delay:.18s; }
+.right { animation-delay:.28s; }
+@keyframes panelReveal { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.panel:before,.core-section:before {
+  content:""; position:absolute; left:-100%; top:0; width:55%; height:1px;
+  background:linear-gradient(90deg,transparent,#00efff,transparent);
+  animation:panelSweep 8s linear infinite;
+}
+@keyframes panelSweep { to { left:150%; } }
+.panel-title { text-shadow:0 0 12px rgba(0,239,255,.45); }
+.module,.metric {
+  position:relative; overflow:hidden;
+  background:linear-gradient(120deg,rgba(0,145,220,.10),rgba(0,40,75,.12));
+  border-color:rgba(0,220,255,.2);
+  transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease;
+}
+.module:hover,.metric:hover {
+  transform:translateY(-3px);
+  border-color:rgba(0,239,255,.65);
+  box-shadow:0 0 20px rgba(0,210,255,.12);
+}
+.module:after,.metric:after {
+  content:""; position:absolute; top:0; left:-130%; width:70%; height:100%;
+  background:linear-gradient(100deg,transparent,rgba(0,239,255,.08),transparent);
+  transition:left .7s ease;
+}
+.module:hover:after,.metric:hover:after { left:140%; }
+.core-section {
+  background:
+    radial-gradient(ellipse at 50% 43%,rgba(0,130,210,.13),transparent 48%),
+    rgba(4,18,35,.62);
+}
+.core {
+  width:238px;height:238px;
+  background:
+    radial-gradient(circle,rgba(0,239,255,.12) 0 27%,transparent 28%),
+    radial-gradient(circle,#082744 0%,#03111f 56%,#01060c 100%);
+  box-shadow:0 0 28px rgba(0,160,255,.35),0 0 75px rgba(0,180,255,.16),inset 0 0 35px rgba(0,239,255,.12);
+  animation:coreFloat 5s ease-in-out infinite;
+}
+@keyframes coreFloat { 50% { transform:translateY(-5px); } }
+.core:before { inset:5px; border-width:2px; box-shadow:0 0 18px rgba(0,239,255,.3); }
+.core:after { inset:17px; border-width:1px; }
+.core-inner {
+  width:88px;height:88px; z-index:2;
+  background:radial-gradient(circle,#fff 0%,#aaffff 10%,#00efff 28%,#168bff 58%,#041629 78%);
+  box-shadow:0 0 18px #00efff,0 0 45px #00bfff,0 0 90px rgba(0,130,255,.65);
+  animation:reactorPulse 1.8s ease-in-out infinite;
+}
+@keyframes reactorPulse {
+  0%,100% { transform:scale(.94); filter:brightness(1); }
+  50% { transform:scale(1.12); filter:brightness(1.55); }
+}
+.reactor-ring {
+  position:absolute; border:1px solid rgba(0,239,255,.58); border-radius:50%;
+  pointer-events:none; box-shadow:0 0 12px rgba(0,210,255,.18);
+}
+.reactor-ring.ring-one { inset:29px; border-style:dashed; animation:spin 13s linear infinite; }
+.reactor-ring.ring-two { inset:42px; border-color:rgba(22,139,255,.7); border-left-style:dotted; animation:spin 8s linear infinite reverse; }
+.reactor-ring.ring-three { inset:-7px; border-color:rgba(0,239,255,.2); border-top-color:rgba(0,239,255,.8); border-bottom-color:rgba(22,139,255,.8); animation:spin 18s linear infinite; }
+.core-label { text-shadow:0 0 14px rgba(0,239,255,.6); }
+.core-status { letter-spacing:2px; }
+.metric { box-shadow:inset 0 0 18px rgba(0,160,255,.04); }
+.chat-panel { border-color:rgba(0,239,255,.3); }
+.chat {
+  border:1px solid rgba(0,220,255,.10); border-radius:12px;
+  background:linear-gradient(180deg,rgba(0,7,16,.32),rgba(0,20,36,.24));
+  scrollbar-color:#087eaa #061321; scrollbar-width:thin;
+}
+.message {
+  position:relative; box-shadow:0 5px 18px rgba(0,0,0,.15);
+  animation:messageIn .35s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes messageIn { from { opacity:0; transform:translateY(9px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+.user { border-radius:13px 13px 3px 13px; box-shadow:0 0 18px rgba(22,139,255,.08); }
+.bot { border-radius:13px 13px 13px 3px; box-shadow:0 0 18px rgba(0,239,255,.07); }
+input,select {
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+input:focus,select:focus {
+  border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,239,255,.08),0 0 18px rgba(0,239,255,.12);
+  background:#071a2c;
+}
+.btn {
+  position:relative; overflow:hidden;
+  transition:transform .2s ease,background .2s ease,box-shadow .2s ease,border-color .2s ease;
+  box-shadow:inset 0 0 14px rgba(0,170,255,.04);
+}
+.btn:before {
+  content:""; position:absolute; top:-50%; left:-120%; width:65%; height:200%;
+  transform:skewX(-22deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);
+  transition:left .55s ease;
+}
+.btn:hover:before { left:150%; }
+.btn:hover { transform:translateY(-2px); border-color:rgba(0,239,255,.65); }
+.btn:active { transform:scale(.97); }
+.btn.primary { box-shadow:0 0 18px rgba(0,239,255,.12),inset 0 0 15px rgba(0,239,255,.08); }
+.btn.danger:hover { box-shadow:0 0 16px rgba(255,80,110,.18); }
+.list { border-bottom-color:rgba(0,220,255,.12); }
+.list span:last-child { text-shadow:0 0 9px rgba(0,239,255,.35); }
+.foot { text-shadow:0 0 12px rgba(0,180,255,.22); }
+@media(max-width:700px) {
+  .core { width:205px;height:205px; }
+  .reactor-ring.ring-three { inset:-3px; }
+  .panel { box-shadow:0 8px 25px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.03); }
+  .btn { min-height:43px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*:before,*:after { animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important; transition-duration:.01ms!important; }
+}
+
+
+/* ===== CINEMATIC 3D HOLOGRAPHIC ENGINE ===== */
+:root{--electric:#63f7ff;--ice:#d8ffff;--deep:#03101e}
+body{background:#010711;perspective:1100px}
+#holoCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.9}
+.app{z-index:1;transform-style:preserve-3d}
+.layout{perspective:1400px}
+.panel,.core-section{transform-style:preserve-3d;backface-visibility:hidden}
+.panel{border-radius:4px 17px 4px 17px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+.module,.metric{border-radius:3px 11px 3px 11px}
+.core-section{overflow:visible;isolation:isolate}
+.core-section:after{content:"";position:absolute;inset:12px;border:1px solid rgba(0,229,255,.09);clip-path:polygon(0 0,24px 0,24px 1px,1px 1px,1px 24px,0 24px,0 0,100% 0,100% 24px,calc(100% - 1px) 24px,calc(100% - 1px) 1px,calc(100% - 24px) 1px,calc(100% - 24px) 0,100% 0,100% 100%,calc(100% - 24px) 100%,calc(100% - 24px) calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) calc(100% - 24px),100% calc(100% - 24px),100% 100%,0 100%,0 calc(100% - 24px),1px calc(100% - 24px),1px calc(100% - 1px),24px calc(100% - 1px),24px 100%);pointer-events:none;opacity:.8}
+.core{width:270px;height:270px;perspective:900px;transform-style:preserve-3d;isolation:isolate;background:radial-gradient(circle,rgba(0,235,255,.16),rgba(2,22,42,.92) 48%,#01050b 72%);box-shadow:0 0 35px #00dfff55,0 0 110px #008cff35,inset 0 0 48px #00eaff30;animation:reactorHover 6s ease-in-out infinite,reactorTilt 12s ease-in-out infinite}
+.core:before{inset:2px;border-width:2px;border-top-color:#d7ffff;border-right-color:#087dff;border-bottom-color:#00efff;border-left-color:#075078;box-shadow:0 0 18px #00dfff80,inset 0 0 18px #00bfff44;transform:translateZ(18px)}
+.core:after{inset:16px;border-width:2px;border-top-color:#00efff;border-bottom-color:#168bff;box-shadow:0 0 20px #00bfff55;transform:translateZ(34px)}
+.core-inner{width:102px;height:102px;position:relative;z-index:4;border:5px solid rgba(207,255,255,.7);background:radial-gradient(circle,#fff 0 5%,#cfffff 10%,#00f4ff 25%,#087bdb 47%,#03162b 69%,transparent 72%);box-shadow:0 0 15px #fff,0 0 35px #00eaff,0 0 75px #008cff,0 0 125px #007bff88,inset 0 0 22px #fff;animation:reactorPulse 2.2s ease-in-out infinite}
+.reactor-ring{z-index:3;transform-style:preserve-3d}
+.reactor-ring.ring-one{inset:31px;border:1px dashed rgba(188,255,255,.72);transform:rotateX(66deg) translateZ(42px);animation:orbitA 14s linear infinite}
+.reactor-ring.ring-two{inset:47px;border:2px dotted rgba(22,139,255,.9);transform:rotateY(68deg) translateZ(24px);animation:orbitB 10s linear infinite}
+.reactor-ring.ring-three{inset:-10px;border-width:2px;border-top-color:#fff;border-right-color:#00efff;border-bottom-color:#087bff;transform:rotateX(72deg);animation:orbitC 18s linear infinite}
+.reactor-ring.ring-four{inset:4px;border:1px solid rgba(0,239,255,.4);border-left:3px solid #00efff;border-right:3px solid #168bff;transform:rotateY(72deg);animation:orbitB 7s linear infinite reverse}
+.reactor-ring.ring-five{inset:62px;border:1px solid rgba(255,255,255,.65);border-top:3px solid white;transform:rotateX(72deg) translateZ(55px);animation:orbitA 5s linear infinite reverse}
+.reactor-crosshair{position:absolute;inset:-24px;border-radius:50%;z-index:1;background:repeating-conic-gradient(from 0deg,transparent 0 8deg,rgba(0,230,255,.35) 8.2deg 8.6deg,transparent 9deg 15deg);mask:radial-gradient(circle,transparent 65%,#000 66% 67%,transparent 68%);animation:spin 50s linear infinite}
+.core-glint{position:absolute;inset:0;border-radius:50%;z-index:5;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 68%,rgba(255,255,255,.32) 72%,transparent 76%);mask:radial-gradient(circle,transparent 58%,#000 60% 62%,transparent 64%);animation:spin 4s linear infinite}
+.core-readout{max-width:390px;margin:0 auto 12px;display:flex;justify-content:center;gap:18px;align-items:center;font:9px/1.4 monospace;letter-spacing:2px;color:#74b9d0}
+.core-readout b{color:#cfffff;text-shadow:0 0 12px #00efff;font-size:11px}
+@keyframes reactorHover{0%,100%{translate:0 0}50%{translate:0 -7px}}
+@keyframes reactorTilt{0%,100%{rotateX(0deg) rotateY(-5deg)}50%{rotateX(4deg) rotateY(5deg)}}
+@keyframes orbitA{to{transform:rotateX(66deg) rotateZ(360deg) translateZ(42px)}}
+@keyframes orbitB{to{transform:rotateY(68deg) rotateZ(360deg) translateZ(24px)}}
+@keyframes orbitC{to{transform:rotateX(72deg) rotateZ(360deg)}}
+.core-label{font-size:14px;letter-spacing:6px}
+.header-status{font-family:monospace}
+.panel-title{font-family:monospace;letter-spacing:3px}
+.module strong,.metric strong,.list{font-family:monospace}
+.message{backdrop-filter:blur(12px)}
+.bot{border-left:2px solid #00efff;background:linear-gradient(100deg,rgba(0,239,255,.11),rgba(0,25,50,.25))}
+.user{border-right:2px solid #168bff}
+.btn{font-family:monospace;letter-spacing:1px;border-radius:3px 10px 3px 10px}
+body.ai-thinking .core-inner{animation:thinkingCore .55s ease-in-out infinite alternate;box-shadow:0 0 25px #fff,0 0 65px #00efff,0 0 145px #168bff}
+body.ai-thinking .core{filter:brightness(1.3)}
+body.ai-thinking .core:before{animation-duration:1.1s}
+body.ai-speaking .core-inner{animation:speakingCore .22s ease-in-out infinite alternate}
+body.ai-speaking .core-glint{animation-duration:1.1s}
+body.ai-listening .core{box-shadow:0 0 45px #00efff99,0 0 130px #168bff66,inset 0 0 55px #00eaff55}
+@keyframes thinkingCore{to{transform:scale(1.22);filter:hue-rotate(25deg) brightness(1.8)}}
+@keyframes speakingCore{to{transform:scale(1.14);filter:brightness(1.7)}}
+.boot-screen{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(circle,#062747 0%,#010711 56%,#000 100%);transition:opacity .8s ease,visibility .8s ease}
+.boot-screen.done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-emblem{width:94px;height:94px;border:1px solid #00efff;border-radius:50%;position:relative;display:grid;place-items:center;box-shadow:0 0 35px #00bfff55,inset 0 0 25px #00bfff44;animation:bootSpin 3s linear infinite}
+.boot-emblem:before,.boot-emblem:after{content:"";position:absolute;inset:9px;border:2px dashed #00efff;border-radius:50%}
+.boot-emblem:after{inset:20px;border-style:solid;border-color:#168bff;animation:spin 2s linear infinite reverse}
+.boot-emblem span{width:22px;height:22px;border-radius:50%;background:#dfffff;box-shadow:0 0 12px white,0 0 35px #00efff}
+.boot-title{font:800 22px Arial;letter-spacing:6px;color:#eaffff;text-shadow:0 0 20px #00efff}
+.boot-title b{color:#00efff}
+.boot-line{width:220px;height:2px;background:#12364c;overflow:hidden}
+.boot-line span{display:block;width:45%;height:100%;background:#bfffff;box-shadow:0 0 12px #00efff;animation:bootLoad 2.2s ease forwards}
+.boot-text{font:10px monospace;letter-spacing:3px;color:#65dff3;animation:bootBlink .6s infinite alternate}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+@keyframes bootLoad{from{transform:translateX(-110%)}to{transform:translateX(240%)}}
+@keyframes bootBlink{to{opacity:.35}}
+@media(max-width:700px){.core{width:220px;height:220px}.core-readout{gap:8px;font-size:8px}.reactor-ring.ring-three{inset:-4px}}
+@media(prefers-reduced-motion:reduce){#holoCanvas{display:none}.boot-screen{display:none}}
+
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#02060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+</head>
+
+<body>
+<canvas id="holoCanvas" aria-hidden="true"></canvas>
+<div class="boot-screen" id="bootScreen" aria-hidden="true">
+  <div class="boot-emblem"><span></span><i></i></div>
+  <div class="boot-title">NOVEX <b>JARVIS</b></div>
+  <div class="boot-line"><span></span></div>
+  <div class="boot-text" id="bootText">INITIALIZING NEURAL INTERFACE</div>
+</div>
+<div class="app">
+<div aria-hidden="true" class="ambient-hud"></div>
+
+<header>
+  <div class="logo">NOVEX JARVIS</div>
+  <div class="header-status" id="headerStatus">SYSTEM ONLINE</div>
+</header>
+
+<div class="layout">
+
+<!-- LEFT PANEL -->
+<aside class="left panel">
+  <div class="panel-title">SYSTEM MODULES</div>
+
+  <div class="module">
+    <strong>01 / ARTIFICIAL INTELLIGENCE</strong>
+    <small id="aiModule">AI CONNECTED</small>
+  </div>
+
+  <div class="module">
+    <strong>02 / VOICE INTERFACE</strong>
+    <small id="voiceModule">VOICE READY</small>
+  </div>
+
+  <div class="module">
+    <strong>03 / MEMORY SYSTEM</strong>
+    <small id="memoryModule">PERSONAL MEMORY ENABLED</small>
+  </div>
+
+  <div class="module">
+    <strong>04 / COMMAND SYSTEM</strong>
+    <small>AWAITING INPUT</small>
+  </div>
+</aside>
+
+<!-- CENTER -->
+<main class="center">
+
+  <section class="core-section">
+    <div class="core">
+      <div class="reactor-ring ring-one"></div>
+      <div class="reactor-ring ring-two"></div>
+      <div class="reactor-ring ring-three"></div>
+      <div class="reactor-ring ring-four"></div>
+      <div class="reactor-ring ring-five"></div>
+      <div class="reactor-crosshair"></div>
+      <div class="core-inner"></div>
+      <div class="core-glint"></div>
+    </div>
+
+    <div class="core-readout"><span>NEURAL LINK</span><b>98.7%</b><span>REACTOR ONLINE</span></div>
+    <div class="core-label">NOVEX AI CORE</div>
+    <div class="core-status" id="status">SYSTEM READY</div>
+
+    <div class="metrics">
+      <div class="metric">
+        <strong id="aiMetric">ONLINE</strong>
+        <span>AI STATUS</span>
+      </div>
+      <div class="metric">
+        <strong id="voiceMetric">READY</strong>
+        <span>VOICE</span>
+      </div>
+      <div class="metric">
+        <strong id="memoryMetric">ACTIVE</strong>
+        <span>MEMORY</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel chat-panel">
+    <div class="panel-title">AI COMMUNICATION</div>
+
+    <div class="chat" id="chat">
+      <div class="message bot">
+        <span class="message-label">NOVEX JARVIS</span>
+        System online. How may I assist you?
+      </div>
+    </div>
+
+    <div class="input-row">
+      <select id="lang">
+        <option value="en-US">English</option>
+        <option value="hi-IN">Hindi</option>
+      </select>
+      <input id="userInput" placeholder="Enter your command..." autocomplete="off">
+      <button class="btn primary" id="sendBtn">SEND</button>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="micBtn">MIC</button>
+      <button class="btn" id="speakBtn">VOICE</button>
+      <button class="btn" id="stopBtn">STOP</button>
+      <button class="btn danger" id="clearBtn">CLEAR</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT PANEL -->
+<aside class="right panel">
+  <div class="panel-title">SYSTEM INFORMATION</div>
+
+  <div class="right-grid">
+    <div>
+      <div class="module">
+        <strong>AI NETWORK</strong>
+        <small>Cloud AI Interface</small>
+      </div>
+
+      <div class="module">
+        <strong>SESSION</strong>
+        <small id="sessionStatus">ACTIVE</small>
+      </div>
+
+      <div class="module">
+        <strong>VOICE ENGINE</strong>
+        <small>Browser Speech Engine</small>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">LIVE STATUS</div>
+
+      <div class="list">
+        <span>AI</span><span id="liveAI">ONLINE</span>
+      </div>
+      <div class="list">
+        <span>MIC</span><span id="liveMic">OFF</span>
+      </div>
+      <div class="list">
+        <span>VOICE</span><span id="liveVoice">READY</span>
+      </div>
+      <div class="list">
+        <span>MEMORY</span><span id="liveMemory">ACTIVE</span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+</div>
+
+<div class="foot">NOVEX JARVIS • PERSONAL AI SYSTEM</div>
+</div>
+
+<script>
+const AI_ENDPOINT =
+"https://wild-queen-d53d.navedpathan7456.workers.dev/";
+
+const $ = id => document.getElementById(id);
+
+let speechGeneration = 0;
+let lastAIText = "";
+let recognition = null;
+let listening = false;
+
+let memoryId = localStorage.getItem("novex_memory_id");
+
+if (!memoryId) {
+  memoryId = (crypto.randomUUID)
+    ? crypto.randomUUID()
+    : "novex-" + Date.now() + "-" + Math.random();
+
+  localStorage.setItem("novex_memory_id", memoryId);
+}
+
+function setStatus(text){
+  $("status").textContent = text;
+  $("headerStatus").textContent = text;
+}
+
+function addMessage(text, type){
+  const div = document.createElement("div");
+  div.className = "message " + type;
+
+  const label = document.createElement("span");
+  label.className = "message-label";
+  label.textContent = type === "user" ? "YOU" : "NOVEX JARVIS";
+
+  div.appendChild(label);
+
+  const content = document.createElement("div");
+  content.textContent = text;
+  div.appendChild(content);
+
+  $("chat").appendChild(div);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+function speak(text) {
+  if (!text || !("speechSynthesis" in window)) {
+    setStatus("VOICE NOT AVAILABLE");
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  const selectedLang = $("lang").value || "en-US";
+
+  utterance.lang = selectedLang;
+  utterance.rate = 0.90;
+  utterance.pitch = 0.82;
+  utterance.volume = 1;
+
+  const voices = speechSynthesis.getVoices();
+
+  const language = selectedLang.split("-")[0].toLowerCase();
+
+  const matchingVoices = voices.filter(voice =>
+    voice.lang.toLowerCase().startsWith(language)
+  );
+
+  const preferredVoice = matchingVoices.find(voice =>
+    /natural|enhanced/i.test(voice.name)
+  );
+
+  if (preferredVoice) {
+    utterance.voice = preferredVoice;
+  } else if (matchingVoices.length > 0) {
+    utterance.voice = matchingVoices[0];
+  }
+
+  utterance.onstart = () => {
+    setStatus("JARVIS SPEAKING...");
+    $("voiceMetric").textContent = "ACTIVE";
+    $("liveVoice").textContent = "ACTIVE";
+  };
+
+  utterance.onend = () => {
+    setStatus("SYSTEM READY");
+    $("voiceMetric").textContent = "READY";
+    $("liveVoice").textContent = "READY";
+  };
+
+  utterance.onerror = () => {
+    setStatus("VOICE ERROR");
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+async function askJarvis(message){
+  if(!message.trim()) return;
+
+  setStatus("PROCESSING COMMAND");
+  $("aiMetric").textContent = "BUSY";
+  $("liveAI").textContent = "BUSY";
+
+  try{
+    const response = await fetch(AI_ENDPOINT,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        message:message,
+        language:$("lang").value,
+        memoryId:memoryId
+      })
+    });
+
+    if(!response.ok){
+      throw new Error("Server error " + response.status);
+    }
+
+    const data = await response.json();
+
+    const reply = data.response ||
+                  data.reply ||
+                  data.message ||
+                  data.text ||
+                  "I received your command.";
+
+    addMessage(reply,"bot");
+    lastAIText = reply;
+
+    $("aiMetric").textContent = "ONLINE";
+    $("liveAI").textContent = "ONLINE";
+    $("aiModule").textContent = "AI CONNECTED";
+
+    setStatus("SYSTEM READY");
+
+    speak(reply);
+
+  }catch(error){
+    console.error(error);
+
+    const errorText =
+      "Connection error. Please check your internet connection and try again.";
+
+    addMessage(errorText,"bot");
+
+    $("aiMetric").textContent = "ERROR";
+    $("liveAI").textContent = "ERROR";
+    setStatus("CONNECTION ERROR");
+  }
+}
+
+function sendTypedMessage(){
+  const input = $("userInput");
+  const message = input.value.trim();
+
+  if(!message) return;
+
+  input.value = "";
+  addMessage(message,"user");
+  askJarvis(message);
+}
+
+$("sendBtn").onclick = sendTypedMessage;
+
+$("userInput").addEventListener("keydown",e=>{
+  if(e.key === "Enter") sendTypedMessage();
+});
+
+$("speakBtn").onclick = ()=>{
+  if(lastAIText) speak(lastAIText);
+  else setStatus("NO VOICE MESSAGE");
+};
+
+$("stopBtn").onclick = ()=>{
+  speechGeneration++;
+  speechSynthesis.cancel();
+
+  if(recognition && listening){
+    recognition.stop();
+  }
+
+  setStatus("SYSTEM READY");
+  $("voiceMetric").textContent = "READY";
+  $("liveVoice").textContent = "READY";
+};
+
+$("clearBtn").onclick = ()=>{
+  $("chat").innerHTML = "";
+  lastAIText = "";
+
+  addMessage("Conversation cleared. System ready.","bot");
+  setStatus("SYSTEM READY");
+};
+
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+if(SpeechRecognition){
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = ()=>{
+    listening = true;
+    $("micBtn").textContent = "LISTENING...";
+    $("liveMic").textContent = "ON";
+    $("voiceModule").textContent = "LISTENING";
+    $("voiceMetric").textContent = "ACTIVE";
+    setStatus("LISTENING");
+  };
+
+  recognition.onresult = event=>{
+    const transcript =
+      event.results[event.results.length-1][0].transcript;
+
+    $("userInput").value = transcript;
+    sendTypedMessage();
+  };
+
+  recognition.onerror = event=>{
+    console.log("Mic error:",event.error);
+    setStatus("MIC ERROR");
+  };
+
+  recognition.onend = ()=>{
+    listening = false;
+    $("micBtn").textContent = "MIC";
+    $("liveMic").textContent = "OFF";
+    $("voiceModule").textContent = "VOICE READY";
+    $("voiceMetric").textContent = "READY";
+  };
+
+  $("micBtn").onclick = ()=>{
+    if(listening){
+      recognition.stop();
+      return;
+    }
+
+    recognition.lang = $("lang").value;
+    recognition.start();
+  };
+
+}else{
+  $("micBtn").onclick = ()=>{
+    addMessage("Speech recognition is not supported in this browser. Try Chrome.","bot");
+  };
+}
+
+$("lang").onchange = ()=>{
+  if(recognition) recognition.lang = $("lang").value;
+};
+
+setStatus("SYSTEM READY");
+</script>
+
+
+<script>
+/* NOVEX visual engine: independent of AI, memory, and voice request logic. */
+(()=>{
+ const canvas=document.getElementById('holoCanvas');
+ const ctx=canvas.getContext('2d');
+ const boot=document.getElementById('bootScreen');
+ const status=document.getElementById('status');
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let w=0,h=0,dpr=1,particles=[],tick=0;
+ function resize(){
+   dpr=Math.min(window.devicePixelRatio||1,2);w=innerWidth;h=innerHeight;
+   canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);
+   canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+   const count=Math.min(125,Math.max(45,Math.floor(w*h/11500)));
+   particles=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,z:.25+Math.random()*.85,r:.5+Math.random()*1.5,v:.12+Math.random()*.42,phase:Math.random()*6.28}));
+ }
+ function draw(){
+   if(reduced||true)return;
+   tick+=.006;ctx.clearRect(0,0,w,h);
+   const cx=w/2,cy=h*.39;
+   // perspective star field and subtle motion trails
+   for(const p of particles){
+     p.y-=p.v*p.z;if(p.y< -5){p.y=h+5;p.x=Math.random()*w}
+     p.x+=Math.sin(tick+p.phase)*.13;
+     const a=.18+.45*(.5+.5*Math.sin(tick*2+p.phase));
+     ctx.beginPath();ctx.fillStyle=`rgba(92,226,255,${a})`;ctx.arc(p.x,p.y,p.r*p.z,0,Math.PI*2);ctx.fill();
+   }
+   // central radial holographic radar
+   const radius=Math.min(w*.29,250);
+   ctx.save();ctx.translate(cx,cy);
+   for(let i=0;i<4;i++){
+     const r=radius*(.48+i*.17);
+     ctx.beginPath();ctx.strokeStyle=`rgba(0,210,255,${.12-i*.018})`;ctx.lineWidth=1;
+     ctx.setLineDash(i%2?[3,9]:[1,13]);ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();
+   }
+   ctx.setLineDash([]);
+   const sweep=tick*1.8;
+   const grad=ctx.createConicGradient(sweep,0,0);grad.addColorStop(0,'rgba(0,238,255,0)');grad.addColorStop(.08,'rgba(0,238,255,.13)');grad.addColorStop(.14,'rgba(0,238,255,0)');grad.addColorStop(1,'rgba(0,238,255,0)');
+   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();
+   // corner telemetry ticks
+   ctx.strokeStyle='rgba(61,222,255,.32)';ctx.lineWidth=1;
+   for(let i=0;i<72;i++){const a=i*Math.PI/36;const r1=radius*.82,r2=radius*(i%6===0?.9:.855);ctx.beginPath();ctx.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);ctx.stroke()}
+   ctx.restore();
+   requestAnimationFrame(draw);
+ }
+ resize();addEventListener('resize',resize,{passive:true});draw();
+ if(boot){setTimeout(()=>boot.classList.add('done'),2550);setTimeout(()=>boot.remove(),3500)}
+ if(status){
+   const update=()=>{
+     const t=(status.textContent||'').toUpperCase();
+     document.body.classList.toggle('ai-thinking',/PROCESSING|THINKING/.test(t));
+     document.body.classList.toggle('ai-listening',/LISTENING/.test(t));
+     document.body.classList.toggle('ai-speaking',/SPEAKING/.test(t));
+   };
+   new MutationObserver(update).observe(status,{childList:true,characterData:true,subtree:true});update();
+ }
+})();
+</script>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{border:1px solid var(--border);border-radius:3px 10px 3px 10px;background:rgba(0,150,255,.08);color:var(--muted);padding:7px 10px;font:10px monospace;letter-spacing:1px;transition:.2s}
+.chip:hover{color:var(--cyan);border-color:var(--cyan)}
+.btn.on{background:rgba(57,255,189,.16);color:#39ffbd;border-color:#39ffbd88}
+.msg-link{display:inline-block;margin:8px 6px 0 0;color:var(--cyan);border:1px solid var(--border);padding:6px 10px;border-radius:8px;text-decoration:none;font-size:12px}
+</style>
+<script>
+/* NOVEX JARVIS BRAIN: local skills + wake word + AI fallback */
+(()=>{
+const hi=()=>$("lang").value==="hi-IN",L=(e,h)=>hi()?h:e,U=encodeURIComponent;
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+function reply(text,link,spoken){
+  addMessage(text,"bot");
+  if(link){const a=document.createElement("a");a.className="msg-link";a.href=link;a.target="_blank";a.rel="noopener";a.textContent="OPEN ↗";$("chat").lastChild.appendChild(a);$("chat").scrollTop=$("chat").scrollHeight}
+  lastAIText=spoken||text;speak(spoken||text);setStatus("SYSTEM READY");
+}
+function go(url,msg){const w=window.open(url,"_blank");if(w)try{w.opener=null}catch{}reply(msg,w?null:url)}
+const pos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{timeout:8000}):no());
+const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return[h&&h+" hour"+(h>1?"s":""),m&&m+" min",x&&x+" sec"].filter(Boolean).join(" ")};
+const wx=c=>c==0?"clear sky":c<4?"partly cloudy":c<50?"foggy":c<60?"drizzle":c<70?"rain":c<80?"snow":c<86?"rain showers":"thunderstorm";
+const SITES={youtube:"https://www.youtube.com",google:"https://www.google.com",whatsapp:"https://web.whatsapp.com",instagram:"https://www.instagram.com",facebook:"https://www.facebook.com",gmail:"https://mail.google.com",maps:"https://maps.google.com",github:"https://github.com",twitter:"https://x.com",chatgpt:"https://chatgpt.com",spotify:"https://open.spotify.com",amazon:"https://www.amazon.in",flipkart:"https://www.flipkart.com",telegram:"https://web.telegram.org",linkedin:"https://www.linkedin.com",netflix:"https://www.netflix.com",news:"https://news.google.com",drive:"https://drive.google.com",calendar:"https://calendar.google.com"};
+const ALIAS={"यूट्यूब":"youtube","गूगल":"google","व्हाट्सएप":"whatsapp","इंस्टाग्राम":"instagram","फेसबुक":"facebook","जीमेल":"gmail","मैप्स":"maps","न्यूज़":"news"};
+const siteIn=t=>{for(const k in SITES)if(t.includes(k))return k;for(const k in ALIAS)if(t.includes(k))return ALIAS[k]};
+const HELP="• open youtube / whatsapp / gmail…\n• search <topic>  ·  play <song>\n• weather  ·  weather in <city>\n• timer 5 minutes  ·  remind me in 10 minutes to <task>\n• note <text>  ·  show notes\n• calculate 25 percent of 480\n• directions to <place>  ·  pizza near me  ·  where am I\n• call <number>  ·  whatsapp <number> <message>\n• WAKE button → say “Jarvis …” hands-free\n• anything else → AI brain";
+
+/* ---- reminders (persist across reloads) ---- */
+let rem=store.get("nx_rem",[]);const hd={};
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch{}}
+function fire(r){beep();const t=r.task?L("Reminder: ","याद दिलाना: ")+r.task:L("Time is up, sir.","समय पूरा हुआ।");reply(t);try{if(Notification.permission==="granted")new Notification("NOVEX JARVIS",{body:t})}catch{}rem=rem.filter(x=>x.id!==r.id);store.set("nx_rem",rem)}
+const arm=r=>{hd[r.id]=setTimeout(()=>fire(r),Math.max(0,r.at-Date.now()))};
+rem.forEach(arm);
+
+async function weather(city){
+  setStatus("FETCHING WEATHER");
+  try{
+    let lat,lon,name;
+    if(city){const g=await(await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+U(city))).json(),r=g.results&&g.results[0];if(!r){reply(L("I couldn't find "+city+".",city+" नहीं मिला।"));return}lat=r.latitude;lon=r.longitude;name=r.name}
+    else{try{const c=await pos();lat=c.latitude;lon=c.longitude;name=L("Your location","आपकी लोकेशन")}catch{reply(L("I need location access. Allow it, or ask: weather in Delhi.","लोकेशन की अनुमति दें, या कहें: दिल्ली का मौसम।"));return}}
+    const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`)).json(),c=d.current,y=d.daily;
+    const T=Math.round(c.temperature_2m),F=Math.round(c.apparent_temperature),mn=Math.round(y.temperature_2m_min[0]),mx=Math.round(y.temperature_2m_max[0]),p=y.precipitation_probability_max[0];
+    reply(L(`${name}: ${wx(c.weather_code)}, ${T}°C (feels like ${F}°C). Humidity ${c.relative_humidity_2m}%, wind ${Math.round(c.wind_speed_10m)} km/h. Today ${mn} to ${mx}°C, rain chance ${p}%.`,`${name}: तापमान ${T} डिग्री, महसूस ${F} डिग्री। नमी ${c.relative_humidity_2m} प्रतिशत। आज ${mn} से ${mx} डिग्री, बारिश की संभावना ${p} प्रतिशत।`));
+  }catch{reply(L("I couldn't fetch the weather right now.","अभी मौसम की जानकारी नहीं मिल पाई।"))}
+}
+
+async function route(raw){
+  const R=raw.trim().replace(/[?!।.]+$/,""),t=R.toLowerCase(),now=new Date(),loc=hi()?"hi-IN":"en-IN";let m;
+  if(/^(stop|quiet|shut up|chup|ruko)( jarvis)?$|^(रुको|चुप)$/.test(t)){$("stopBtn").click();return true}
+  if(/^(clear|delete) (the )?chat$/.test(t)){$("clearBtn").click();return true}
+  if(/^(go to sleep|stop listening|sleep mode|so jao)/.test(t)){setWake(false);reply(L("Going to sleep. Press WAKE to bring me back.","ठीक है, मैं सो रहा हूँ।"));return true}
+  if(/^(hi|hello|hey|namaste|नमस्ते|good (morning|afternoon|evening))( jarvis)?$/.test(t)){const h=now.getHours();reply(L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}, sir. All systems are online.`,"नमस्ते सर, सभी सिस्टम ऑनलाइन हैं। बताइए, क्या करना है?"));return true}
+  if(/^(help|commands|what can you do|tum kya kar sakte ho|madad)|मदद/.test(t)){reply(HELP,null,L("I can open sites, search, play YouTube, check weather, set timers and reminders, take notes, calculate, navigate, call, message on WhatsApp, and answer anything else.","मैं वेबसाइट, सर्च, यूट्यूब, मौसम, टाइमर, रिमाइंडर, नोट्स, कैलकुलेशन, रास्ता और बाकी हर सवाल में मदद कर सकता हूँ।"));return true}
+  if(/(?:switch|change|set) (?:to )?hindi|hindi (?:mode|me|mein) (?:baat|bol)|हिंदी में बात/.test(t)){$("lang").value="hi-IN";$("lang").onchange();reply("ठीक है, अब हिंदी में बात करेंगे।");return true}
+  if(/(?:switch|change|set) (?:to )?english|english (?:mode|me|mein) (?:baat|bol)/.test(t)){$("lang").value="en-US";$("lang").onchange();reply("Alright, switching to English.");return true}
+  const notes=store.get("nx_notes",[]);
+  if(/^(system )?(status|diagnostics?)$/.test(t)){reply(`NETWORK: ${navigator.onLine?"ONLINE":"OFFLINE"}\nLANGUAGE: ${$("lang").value}\nWAKE MODE: ${wakeOn?"ON":"OFF"}\nNOTES: ${notes.length}\nACTIVE REMINDERS: ${rem.length}\nTIME: ${now.toLocaleTimeString(loc)}`,null,L("All systems are operational, sir.","सभी सिस्टम ठीक चल रहे हैं।"));return true}
+
+  /* timers & reminders */
+  if(/(cancel|clear|delete|remove|stop|hatao|band).*(timers?|alarms?|reminders?)/.test(t)){rem.forEach(r=>clearTimeout(hd[r.id]));rem=[];store.set("nx_rem",rem);reply(L("All timers and reminders cancelled.","सभी टाइमर रद्द कर दिए।"));return true}
+  const dm=R.match(/(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|ghant[ae]|सेकंड|सेकण्ड|मिनट|घंटे|घंटा)/i);
+  if(dm&&/timer|alarm|remind|yaad|baad|after|in \d|टाइमर|अलार्म|याद|बाद/i.test(t)){
+    const u=dm[2].toLowerCase(),sec=Math.round(parseFloat(dm[1])*(/^(h|ghan|घं)/.test(u)?3600:/^(m|मि)/.test(u)?60:1));
+    if(sec<1||sec>86400){reply(L("I can set timers from 1 second to 24 hours.","मैं 1 सेकंड से 24 घंटे तक का टाइमर लगा सकता हूँ।"));return true}
+    const task=R.replace(dm[0],"").replace(/\b(set|a|an|the|timer|alarm|for|in|after|remind me|remind|reminder|to|please|me|baad|yaad dilao|yaad dila do|yaad dilana|karo|kar do|jarvis)\b/gi,"").replace(/(टाइमर|अलार्म|याद|दिलाओ|बाद|करो)/g,"").replace(/\s+/g," ").trim();
+    const r={id:Date.now(),at:Date.now()+sec*1e3,task};rem.push(r);store.set("nx_rem",rem);arm(r);
+    try{if(Notification.permission==="default")Notification.requestPermission()}catch{}
+    reply(task?L(`Done. I'll remind you to ${task} in ${fmt(sec)}.`,`ठीक है, ${fmt(sec)} बाद याद दिलाऊँगा: ${task}`):L(`Timer set for ${fmt(sec)}.`,`${fmt(sec)} का टाइमर लग गया।`));return true;
+  }
+
+  /* time, date, weather, battery */
+  if(/(what'?s the time|what is the time|current time|time now|time is it|kitne baje|samay|time kya)|कितने बजे|समय|टाइम क्या|^time$/.test(t)){const s=now.toLocaleTimeString(loc,{hour:"numeric",minute:"2-digit"});reply(L(`It is ${s}, sir.`,`अभी ${s} हुए हैं।`));return true}
+  if(/(today'?s date|date today|what'?s the date|what is the date|what day|aaj (ki )?(date|tarikh)|tarikh|aaj kaun sa din)|तारीख|कौन सा दिन/.test(t)){reply(L("Today is ","आज ")+now.toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"long",year:"numeric"}));return true}
+  if(/weather|mausam|मौसम|temperature|tapman|तापमान/.test(t)){const a=R.match(/(?:weather|mausam|मौसम|temperature)\s+(?:in|of|at|for|me|mein|में)\s+(.+)/i),b=R.match(/^(.+?)\s+(?:ka|ki|का|की)\s+(?:weather|mausam|मौसम|temperature)/i);let c=(a&&a[1])||(b&&b[1])||"";if(/^(aaj|abhi|today|now|current|यहाँ|यहां|आज|अभी)$/i.test(c.trim()))c="";await weather(c.trim());return true}
+  if(/battery|बैटरी/.test(t)){if(!navigator.getBattery){reply(L("Battery status isn't available in this browser.","इस ब्राउज़र में बैटरी जानकारी उपलब्ध नहीं।"));return true}const b=await navigator.getBattery(),p=Math.round(b.level*100);reply(L(`Battery is at ${p} percent${b.charging?" and charging":""}.`,`बैटरी ${p} प्रतिशत है${b.charging?", चार्ज हो रही है":""}।`));return true}
+
+  /* notes */
+  const facts=store.get("nx_facts",[]);
+  if(/^(forget (everything|all|my facts)|sab bhool jao|सब भूल जाओ)$/.test(t)){store.set("nx_facts",[]);reply(L("I've forgotten everything you asked me to remember.","मैंने सब कुछ भुला दिया।"));return true}
+  if(m=R.match(/^(?:remember(?!\s+to\b)|yaad rakho|याद रखो)\s*(?:that\s+)?(.+)$/i)||R.match(/^((?:my name is|mera naam|मेरा नाम|call me|i live in|my city is|my birthday is)\s+.+)$/i)||R.match(/^(.+?)\s+(?:yaad rakho|याद रखो)$/i)){facts.push(m[1].slice(0,200));store.set("nx_facts",facts.slice(-30));reply(L("Got it, I'll remember: ","ठीक है, याद रखूँगा: ")+m[1]);return true}
+  if(/(clear|delete|erase|hatao|mitao).*(notes?|नोट)/.test(t)){store.set("nx_notes",[]);reply(L("All notes deleted.","सभी नोट्स हटा दिए।"));return true}
+  if(m=R.match(/^(?:note down|note|take a note|save note|add note|नोट)(?:\s*:\s*|\s+)(?:that\s+)?(.+)$/i)||R.match(/^(.+?)\s+(?:note karo|likh lo|likh do|नोट करो)$/i)){notes.push({t:m[1],d:Date.now()});store.set("nx_notes",notes);reply(L("Noted: ","नोट कर लिया: ")+m[1]);return true}
+  if(/\bnotes?\b|नोट्स/.test(t)&&/(show|read|list|my|mere|dikhao|padho|sunao|दिखाओ|सुनाओ)|^notes?$/.test(t)){reply(notes.length?notes.slice(-8).map((n,i)=>`${i+1}. ${n.t}`).join("\n"):L("You have no notes yet.","अभी कोई नोट नहीं है।"),null,notes.length?notes.slice(-5).map(n=>n.t).join(". "):null);return true}
+
+  /* calculator */
+  const e=t.replace(/^(?:calculate|compute|what is|what's|whats|how much is|solve)\s+/,"").replace(/\s*(?:kitna hota hai|kitne hote hain|equals?)$/,"").replace(/(\d),(?=\d{3})/g,"$1").replace(/(\d+(?:\.\d+)?)\s*(?:%|percent|percentage)\s*of\s*(\d+(?:\.\d+)?)/g,"($1/100*$2)").replace(/\b(plus|add|jod)\b/g,"+").replace(/\b(minus|subtract|ghata)\b/g,"-").replace(/\b(times|multiplied by|into|gunaa|guna|x)\b/g,"*").replace(/\b(divided by|divide|by|bhaag)\b/g,"/").replace(/\^|\bpower\b/g,"**");
+  if(/^[\d+\-*/().\s]+$/.test(e)&&/\d\s*[-+*/]\s*\(?\d|\*\*/.test(e)&&e.length<80){try{const v=Function('"use strict";return('+e+')')();if(Number.isFinite(v)){const s=+v.toFixed(6);reply(`${e.replace(/\*\*/g,"^")} = ${s}`,null,L(`The answer is ${s}`,`उत्तर है ${s}`));return true}}catch{}}
+
+  /* phone, whatsapp, maps */
+  if(m=R.match(/whatsapp\s+(\+?\d[\d\s-]{7,14})(?:\s+(?:message|msg|saying|that|bolo)?\s*(.+))?$/i)){let n=m[1].replace(/\D/g,"");if(n.length===10)n="91"+n;go(`https://wa.me/${n}`+(m[2]?`?text=${U(m[2])}`:""),L("Opening WhatsApp chat.","व्हाट्सएप खोल रहा हूँ।"));return true}
+  if(m=R.match(/(?:call|dial|phone)\s+(\+?\d[\d\s-]{6,14})/i)){reply(L("Dialling now.","कॉल लगा रहा हूँ।"));location.href="tel:"+m[1].replace(/[^\d+]/g,"");return true}
+  if(m=R.match(/(?:directions? to|navigate to|route to|take me to|how to reach|how do i get to)\s+(.+)/i)||R.match(/^(.+?)\s+(?:ka rasta|ka route|tak ka rasta|kaise jaun|kaise pahunchu)/i)){go(`https://www.google.com/maps/dir/?api=1&destination=${U(m[1])}`,L("Plotting the route to "+m[1]+".",m[1]+" का रास्ता खोल रहा हूँ।"));return true}
+  if(m=R.match(/^(.+?)\s+(?:near me|nearby|near by|mere paas|aas paas)$/i)){go(`https://www.google.com/maps/search/${U(m[1]+" near me")}`,L(`Searching ${m[1]} near you.`,`आपके पास ${m[1]} खोज रहा हूँ।`));return true}
+  if(/where am i|my location|meri location|kahan hu|kahan hoon|मैं कहाँ हूँ|मेरी लोकेशन/.test(t)){try{const c=await pos();go(`https://www.google.com/maps?q=${c.latitude},${c.longitude}`,L("Here is your current location.","यह आपकी वर्तमान लोकेशन है।"))}catch{reply(L("I couldn't access your location. Please allow location permission.","लोकेशन नहीं मिली। कृपया अनुमति दें।"))}return true}
+
+  /* open / youtube / search */
+  const s=siteIn(t);
+  if(/\b(open|launch|go to|start)\b|khol|chalu|खोल|चालू/.test(t)){
+    if(s){go(SITES[s],L("Opening "+s+".",s+" खोल रहा हूँ।"));return true}
+    if(m=R.match(/((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?)/i)){go(/^https?:/.test(m[1])?m[1]:"https://"+m[1],L("Opening "+m[1]+".",m[1]+" खोल रहा हूँ।"));return true}
+  }
+  if(m=R.match(/^(?:play|youtube pe|youtube par|यूट्यूब पर)\s+(.+?)(?:\s+on youtube)?$/i)||R.match(/^(.+?)\s+(?:chalao|bajao|laga do|lagao|play karo|चलाओ|बजाओ)$/i)){go("https://www.youtube.com/results?search_query="+U(m[1]),L("Opening YouTube results for "+m[1]+".","यूट्यूब पर "+m[1]+" खोल रहा हूँ।"));return true}
+  if(m=R.match(/^(?:search|google|look up|search for)\s+(?:for\s+)?(.+)$/i)||R.match(/^(.+?)\s+(?:search karo|search kar do|search kar|dhundo|dhoondo|khojo|सर्च करो|खोजो)$/i)||R.match(/^(?:सर्च|खोजो)\s+(.+)$/i)){go("https://www.google.com/search?q="+U(m[1]),L("Searching Google for "+m[1]+".",m[1]+" गूगल पर खोज रहा हूँ।"));return true}
+
+  /* small utilities */
+  if(/(flip|toss).*coin|sikka|सिक्का/.test(t)){reply(Math.random()<.5?L("Heads.","चित।"):L("Tails.","पट।"));return true}
+  if(/\bdice\b|पासा/.test(t)){reply(L("You rolled a ","पासे पर आया: ")+(1+Math.floor(Math.random()*6)));return true}
+  if(/full ?screen/.test(t)){try{await document.documentElement.requestFullscreen();reply(L("Fullscreen on.","फुलस्क्रीन चालू।"))}catch{reply(L("Fullscreen was blocked.","फुलस्क्रीन नहीं हो पाई।"))}return true}
+  if(/^copy (that|this|it|reply)/.test(t)){try{await navigator.clipboard.writeText(lastAIText);reply(L("Copied.","कॉपी हो गया।"))}catch{reply(L("Copy was blocked by the browser.","ब्राउज़र ने कॉपी रोक दी।"))}return true}
+  return false;
+}
+
+/* ---- AI fallback ---- */
+async function ai(message){
+  setStatus("PROCESSING COMMAND");$("aiMetric").textContent="BUSY";$("liveAI").textContent="BUSY";
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
+  try{
+    const r=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},signal:ctl.signal,body:JSON.stringify({message,language:$("lang").value,memoryId,context:{now:new Date().toString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,facts:store.get("nx_facts",[])}})});
+    if(r.status===401)jvLogout(true);if(!r.ok){let b="";try{b=(await r.json()).response||""}catch{}throw new Error("HTTP "+r.status+(b?": "+b:""))}
+    const d=await r.json(),text=d.response||d.reply||d.message||d.text||"I received your command.";
+    $("aiMetric").textContent=$("liveAI").textContent="ONLINE";$("aiModule").textContent="AI CONNECTED";
+    reply(text);
+  }catch(err){
+    console.error(err);
+    const msg=!navigator.onLine?"You appear to be offline. Local commands still work.":err.name==="AbortError"?"The AI took too long to respond. Please try again.":"AI server error ("+err.message+"). Local commands still work.";
+    $("aiMetric").textContent=$("liveAI").textContent="ERROR";addMessage(msg,"bot");setStatus("CONNECTION ERROR");
+  }finally{clearTimeout(to)}
+}
+window.askJarvis=async function(message){
+  if(!message||!message.trim())return;
+  try{if(await route(message))return}catch(e){console.error(e);reply(L("Something went wrong with that command.","इस कमांड में कुछ गड़बड़ हुई।"));return}
+  await ai(message);
+};
+const run=txt=>{addMessage(txt,"user");askJarvis(txt)};
+
+/* ---- wake word: say "Jarvis, <command>" ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let wake=null,wakeOn=false,wakeRun=false,armedUntil=0;
+const wakeBtn=document.createElement("button");wakeBtn.className="btn";wakeBtn.id="wakeBtn";wakeBtn.textContent="WAKE";
+$("micBtn").after(wakeBtn);
+const WAKE_RE=/jarvis|jarvish|jarwis|jarvas|jarvice|जार्विस|जारविस|जरविस/i;
+function heard(raw){
+  const m=raw.match(WAKE_RE);
+  if(m){
+    const after=raw.slice(m.index+m[0].length).replace(/^[\s,.:!-]+/,""),before=raw.slice(0,m.index).replace(/[\s,.:!-]+$/,"").replace(/^(hey|hi|ok|okay|hello)$/i,"");
+    const cmd=after||before;
+    if(cmd)run(cmd);else{armedUntil=Date.now()+10000;reply(L("Yes, sir?","जी, बताइए?"))}
+  }else if(Date.now()<armedUntil){armedUntil=0;run(raw)}
+}
+function mkWake(){
+  wake=new SR();wake.continuous=true;wake.interimResults=false;
+  wake.onstart=()=>{wakeRun=true};wake.onend=()=>{wakeRun=false};
+  wake.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){setWake(false);reply("Microphone permission was denied.")}};
+  wake.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)heard(e.results[i][0].transcript.trim())};
+}
+function setWake(on){
+  if(on&&!SR){reply("Speech recognition isn't supported here. Please use Chrome or Edge.");return}
+  wakeOn=on;wakeBtn.classList.toggle("on",on);wakeBtn.textContent=on?"WAKE: ON":"WAKE";$("liveMic").textContent=on?"WAKE":"OFF";
+  if(on){if(!wake)mkWake();reply(L("Wake mode on. Say Jarvis, then your command.","वेक मोड चालू। जार्विस बोलकर कमांड दें।"))}
+  else{try{wake&&wake.stop()}catch{}}
+}
+wakeBtn.onclick=()=>setWake(!wakeOn);
+setInterval(()=>{
+  if(!wakeOn||listening)return;
+  const talking=speechSynthesis.speaking;
+  if(talking&&wakeRun){try{wake.stop()}catch{}}
+  else if(!talking&&!wakeRun){try{wake.lang=$("lang").value;wake.start()}catch{}}
+},700);
+const oldMic=$("micBtn").onclick;
+$("micBtn").onclick=()=>{if(wakeOn){setWake(false);setTimeout(oldMic,400)}else oldMic()};
+
+/* ---- quick chips ---- */
+const chips=document.createElement("div");chips.className="chips";
+["Help","What time is it","Weather","Set timer 5 minutes","Show notes","Status"].forEach(c=>{const b=document.createElement("button");b.className="chip";b.textContent=c.toUpperCase();b.onclick=()=>run(c);chips.appendChild(b)});
+document.querySelector(".controls").after(chips);
+const gc=document.createElement("button");gc.className="chip";gc.textContent="CONNECT GOOGLE";gc.onclick=()=>window.jvGoogle();chips.appendChild(gc);
+})();
+</script>
+
+
+<style>
+#jvLogin{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#052036,#02060d 72%);transition:opacity .6s;color:#cfefff}
+#jvLogin[hidden]{display:none}
+#jvLoginBg{position:absolute;inset:0;width:100%;height:100%}
+#jvLoginForm{position:relative;width:min(400px,90vw);padding:34px 30px 26px;text-align:center;border:1px solid rgba(0,239,255,.4);background:rgba(3,14,26,.8);backdrop-filter:blur(8px);box-shadow:inset 0 0 60px rgba(0,180,255,.16),0 0 50px rgba(0,160,255,.12);clip-path:polygon(0 20px,20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%);transition:transform .6s,opacity .6s}
+#jvLoginForm.jl-ok{transform:scale(1.08);opacity:0}
+#jvLoginForm.jl-shake{animation:jlShake .45s}
+@keyframes jlShake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+@keyframes jlSpin{to{transform:rotate(360deg)}}
+.jl-ring{position:relative;width:84px;height:84px;margin:0 auto 16px;border-radius:50%;border:2px solid transparent;border-top-color:#00efff;border-bottom-color:#1e90ff;animation:jlSpin 3s linear infinite}
+.jl-ring:before{content:"";position:absolute;inset:9px;border-radius:50%;border:2px dashed rgba(0,239,255,.6);animation:jlSpin 5s linear infinite reverse}
+.jl-ring:after{content:"";position:absolute;inset:32px;border-radius:50%;background:radial-gradient(#fff,#00efff 55%,transparent 72%);box-shadow:0 0 22px #00efff}
+#jvLoginForm h1{margin:0;font-size:22px;letter-spacing:6px;color:#00efff;text-shadow:0 0 14px rgba(0,239,255,.7);font-weight:700}
+.jl-sub{margin:6px 0 22px;font:10px monospace;letter-spacing:3px;color:#6fb8cc}
+#jvLoginForm label{display:block;text-align:left;margin-bottom:14px;position:relative}
+#jvLoginForm label span{display:block;font:10px monospace;letter-spacing:2px;color:#6fb8cc;margin-bottom:5px}
+#jvLoginForm input{width:100%;box-sizing:border-box;padding:12px 64px 12px 12px;background:rgba(0,40,70,.45);border:1px solid rgba(0,239,255,.3);border-radius:3px 10px 3px 10px;color:#eaffff;font:15px monospace;outline:0;transition:.2s}
+#jvLoginForm input:focus{border-color:#00efff;box-shadow:0 0 14px rgba(0,239,255,.35)}
+#jlEye{position:absolute;right:8px;bottom:8px;background:none;border:0;color:#6fb8cc;font:10px monospace;letter-spacing:1px;padding:6px;cursor:pointer}
+#jlGo{width:100%;margin-top:6px;padding:13px;border:1px solid #00efff;border-radius:3px 12px 3px 12px;background:linear-gradient(90deg,rgba(0,150,255,.25),rgba(0,239,255,.35));color:#eaffff;font:700 13px monospace;letter-spacing:4px;cursor:pointer;transition:.2s}
+#jlGo:hover:not(:disabled){box-shadow:0 0 22px rgba(0,239,255,.55)}
+#jlGo:disabled{opacity:.5}
+#jlMsg{margin-top:16px;font:11px monospace;letter-spacing:2px;color:#6fb8cc;min-height:14px}
+</style>
+<div id="jvLogin">
+  <canvas id="jvLoginBg"></canvas>
+  <form id="jvLoginForm" autocomplete="on">
+    <div class="jl-ring"></div>
+    <h1>NOVEX JARVIS</h1>
+    <p class="jl-sub">IDENTITY VERIFICATION REQUIRED</p>
+    <label><span>USER ID</span><input id="jlUser" name="username" autocomplete="username" required></label>
+    <label><span>ACCESS KEY</span><input id="jlPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="jlEye">SHOW</button></label>
+    <button id="jlGo" type="submit">AUTHENTICATE</button>
+    <div id="jlMsg" role="status">AWAITING CREDENTIALS</div>
+  </form>
+</div>
+<script>
+(()=>{
+const $$=id=>document.getElementById(id),ov=$$("jvLogin"),f=$$("jvLoginForm"),msg=$$("jlMsg"),cv=$$("jvLoginBg"),c=cv.getContext("2d");
+const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/");
+const valid=()=>{try{return +localStorage.getItem("nx_exp")>Date.now()&&!!localStorage.getItem("nx_token")}catch{return false}};
+let ps=[],run=false;
+function rs(){cv.width=innerWidth;cv.height=innerHeight;ps=Array.from({length:Math.min(90,innerWidth/12|0)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4}))}
+function tick(){
+  if(!run)return;requestAnimationFrame(tick);c.clearRect(0,0,cv.width,cv.height);
+  for(const p of ps){p.x=(p.x+p.vx+cv.width)%cv.width;p.y=(p.y+p.vy+cv.height)%cv.height;c.fillStyle="rgba(0,239,255,.7)";c.fillRect(p.x,p.y,2,2)}
+  for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const d=Math.hypot(ps[i].x-ps[j].x,ps[i].y-ps[j].y);if(d<110){c.strokeStyle=`rgba(0,200,255,${.25*(1-d/110)})`;c.beginPath();c.moveTo(ps[i].x,ps[i].y);c.lineTo(ps[j].x,ps[j].y);c.stroke()}}
+}
+addEventListener("resize",()=>{if(run)rs()});
+function show(text){ov.hidden=false;ov.style.opacity=1;f.classList.remove("jl-ok");msg.textContent=text||"AWAITING CREDENTIALS";rs();if(!run){run=true;tick()}setTimeout(()=>$$("jlUser").focus(),60)}
+function hide(){ov.style.opacity=0;setTimeout(()=>{ov.hidden=true;run=false},600)}
+window.jvLogout=silent=>{try{localStorage.removeItem("nx_token");localStorage.removeItem("nx_exp")}catch{}try{speechSynthesis.cancel()}catch{}show(silent?"SESSION EXPIRED. PLEASE LOG IN AGAIN":"LOGGED OUT")};
+$$("jlEye").onclick=()=>{const p=$$("jlPass"),h=p.type==="password";p.type=h?"text":"password";$$("jlEye").textContent=h?"HIDE":"SHOW"};
+f.onsubmit=async ev=>{
+  ev.preventDefault();const b=$$("jlGo");b.disabled=true;msg.textContent="VERIFYING IDENTITY...";
+  try{
+    const r=await fetch(EP()+"login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:$$("jlUser").value.trim(),password:$$("jlPass").value})});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===501){msg.textContent="SERVER IN OPEN MODE";setTimeout(hide,700);return}
+    if(!r.ok||!d.token)throw new Error(d.error||"ACCESS DENIED");
+    localStorage.setItem("nx_token",d.token);localStorage.setItem("nx_exp",String(d.exp));
+    $$("jlPass").value="";msg.textContent="ACCESS GRANTED. WELCOME, SIR";f.classList.add("jl-ok");
+    try{speak("Access granted. Welcome back, sir.")}catch{}
+    setTimeout(hide,900);
+  }catch(e){
+    msg.textContent=/fetch/i.test(e.message)?"SERVER UNREACHABLE":e.message;
+    f.classList.remove("jl-shake");void f.offsetWidth;f.classList.add("jl-shake");
+  }finally{b.disabled=false}
+};
+if(valid()){ov.hidden=true}else show();
+const lo=document.createElement("button");lo.className="chip";lo.textContent="LOGOUT";lo.onclick=()=>jvLogout(false);
+const ch=document.querySelector(".chips");if(ch)ch.appendChild(lo);
+})();
+</script>
+
+<script>
+/* PWA install + MORNING BRIEFING */
+(()=>{
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+const hi=()=>$("lang").value==="hi-IN",L=(e,h)=>hi()?h:e;
+const gj=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}};
+const WX=c=>c==0?"clear sky":c<4?"partly cloudy":c<50?"foggy":c<60?"drizzle":c<70?"rain":c<80?"snow":c<86?"rain showers":"thunderstorm";
+const hm=(d,loc)=>new Date(d).toLocaleTimeString(loc,{hour:"numeric",minute:"2-digit"});
+async function wx(){
+  try{
+    let lat,lon,name="";
+    const fc=gj("nx_facts",[]).map(f=>(String(f).match(/(?:i live in|my city is)\s+(.+)/i)||[])[1]).filter(Boolean).pop();
+    if(fc){const g=await(await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(fc))).json(),r=g.results&&g.results[0];if(r){lat=r.latitude;lon=r.longitude;name=r.name}}
+    if(lat==null){const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(q=>ok(q.coords),no,{timeout:8000}):no());lat=p.latitude;lon=p.longitude}
+    const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`)).json(),c=d.current,y=d.daily;
+    const T=Math.round(c.temperature_2m),mn=Math.round(y.temperature_2m_min[0]),mx=Math.round(y.temperature_2m_max[0]),p=y.precipitation_probability_max[0];
+    return L(`Weather${name?" in "+name:""}: ${WX(c.weather_code)}, ${T}°C now. Today ${mn} to ${mx}°C, rain chance ${p}%.`,`मौसम${name?" "+name:""}: अभी ${T} डिग्री। आज ${mn} से ${mx} डिग्री, बारिश की संभावना ${p} प्रतिशत।`);
+  }catch{return L("Weather is unavailable right now.","अभी मौसम की जानकारी नहीं मिली।")}
+}
+async function brief(){
+  setStatus("PREPARING BRIEFING");
+  const now=new Date(),loc=hi()?"hi-IN":"en-IN",h=now.getHours();
+  const nm=gj("nx_facts",[]).map(f=>(String(f).match(/(?:my name is|mera naam|मेरा नाम)\s+([^\s]+)/i)||[])[1]).filter(Boolean).pop();
+  const greet=L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}${nm?", "+nm:", sir"}.`,`${h<12?"सुप्रभात":h<17?"नमस्कार":"शुभ संध्या"}${nm?" "+nm:""}।`);
+  const date=now.toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"long"});
+  const w=await wx();
+  const rem=gj("nx_rem",[]).filter(r=>r.at>Date.now()).sort((a,b)=>a.at-b.at);
+  const rt=rem.length?L(`You have ${rem.length} active reminder${rem.length>1?"s":""}. Next: ${rem[0].task||"timer"} at ${hm(rem[0].at,loc)}.`,`आपके ${rem.length} रिमाइंडर सक्रिय हैं। अगला: ${rem[0].task||"टाइमर"}, ${hm(rem[0].at,loc)} बजे।`):L("No active reminders.","कोई रिमाइंडर नहीं है।");
+  const notes=gj("nx_notes",[]).slice(-3).map(n=>n.t);
+  const nt=notes.length?L("Recent notes: ","हाल के नोट्स: ")+notes.join("; ")+".":"";
+  const text=[greet,L(`It is ${hm(now,loc)} on ${date}.`,`अभी ${hm(now,loc)} हुए हैं, आज ${date} है।`),w,rt,nt].filter(Boolean).join("\n");
+  addMessage(text,"bot");lastAIText=text.replace(/\n/g," ");speak(lastAIText);setStatus("SYSTEM READY");
+}
+const BR=/^(good morning|morning|suprabhat|सुप्रभात|गुड मॉर्निंग)( jarvis)?$|\b(morning|daily) (briefing|update|report)\b|^briefing$|^brief me\b/i;
+const prev=window.askJarvis;
+window.askJarvis=async m=>{if(BR.test(String(m).trim())){await brief();return}return prev(m)};
+
+/* install chip */
+let dp=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e});
+const ch=document.querySelector(".chips"),mk=(t,f)=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=f;ch&&ch.appendChild(b);return b};
+mk("BRIEFING",()=>{addMessage("Morning briefing","user");askJarvis("morning briefing")});
+if(!matchMedia("(display-mode: standalone)").matches&&!navigator.standalone)mk("INSTALL APP",()=>{
+  if(dp){dp.prompt();dp=null}
+  else addMessage(/iphone|ipad/i.test(navigator.userAgent)?"iPhone: Safari me Share button dabao, phir 'Add to Home Screen' chuno.":"Android: Chrome me upar ⋮ menu kholo, phir 'Install app' ya 'Add to Home screen' chuno.","bot");
+});
+})();
+</script>
+
+<script>
+/* BETTER VOICE: picks the most natural voice, cleans text, speaks in chunks, VOICE/SPEED chips */
+(()=>{
+if(!("speechSynthesis" in window))return;
+const KEY={rate:"nx_rate",en:"nx_voice_en",hi:"nx_voice_hi"};
+const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch{return d}},lsw=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let voices=[];
+const load=()=>{voices=speechSynthesis.getVoices()||[]};load();
+if(speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",load);
+const lang=()=>$("lang").value||"en-US",lk=()=>lang().startsWith("hi")?"hi":"en";
+const norm=v=>v.lang.toLowerCase().replace("_","-");
+function cands(){
+  const l=lk(),loc=lang().toLowerCase();
+  return voices.filter(v=>norm(v).startsWith(l)).map(v=>{
+    let s=0;const n=v.name;
+    if(/natural|neural|online|premium|enhanced/i.test(n))s+=50;
+    if(/google/i.test(n))s+=30;
+    if(norm(v)===loc)s+=15;
+    if(l==="en"&&/daniel|ryan|george|guy|james|arthur|oliver|male/i.test(n))s+=25;
+    if(l==="en"&&norm(v)==="en-gb")s+=25;
+    if(l==="hi"&&/madhur|hemant|male/i.test(n))s+=10;
+    if(/compact|espeak/i.test(n))s-=40;
+    return{v,s};
+  }).sort((a,b)=>b.s-a.s).map(x=>x.v);
+}
+const pick=()=>{const c=cands(),sv=ls(KEY[lk()]);return c.find(v=>v.name===sv)||c[0]||null};
+const clean=t=>String(t)
+  .replace(/https?:\/\/\S+/g," link ").replace(/[*_#`~>|]/g," ")
+  .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ")
+  .replace(/°C/g,lk()==="hi"?" डिग्री":" degrees Celsius").replace(/%/g,lk()==="hi"?" प्रतिशत":" percent")
+  .replace(/[→•·]/g,", ").replace(/\s*\n+\s*/g,". ").replace(/\.\s*\./g,".").replace(/\s+/g," ").trim();
+const chunks=t=>{const out=[];let cur="";for(const s of t.split(/(?<=[.!?।])\s+/)){if(cur&&(cur+" "+s).length>170){out.push(cur);cur=s}else cur=cur?cur+" "+s:s}if(cur)out.push(cur);return out};
+window.speak=function(text){
+  if(!text){return}
+  speechSynthesis.cancel();
+  const parts=chunks(clean(text));if(!parts.length)return;
+  const v=pick(),rate=parseFloat(ls(KEY.rate,".93"))||1;
+  parts.forEach((p,i)=>{
+    const u=new SpeechSynthesisUtterance(p);
+    u.lang=v?v.lang:lang();if(v)u.voice=v;u.rate=rate;u.pitch=1;u.volume=1;
+    if(i===0)u.onstart=()=>{setStatus("JARVIS SPEAKING...");$("voiceMetric").textContent=$("liveVoice").textContent="ACTIVE"};
+    if(i===parts.length-1)u.onend=()=>{setStatus("SYSTEM READY");$("voiceMetric").textContent=$("liveVoice").textContent="READY"};
+    u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")setStatus("VOICE ERROR")};
+    speechSynthesis.speak(u);
+  });
+};
+const ch=document.querySelector(".chips"),mk=(t,f)=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=f;if(ch)ch.appendChild(b)};
+const sample=()=>speak(lk()==="hi"?"नमस्ते, मैं जार्विस हूँ। बताइए, क्या करना है?":"Hello, I am Jarvis. How may I assist you?");
+mk("VOICE",()=>{
+  load();const c=cands();
+  if(!c.length){addMessage("Is device par is language ki koi voice nahi mili. Phone Settings → Text-to-speech me voice data download karo.","bot");return}
+  const i=(c.indexOf(pick())+1)%c.length;lsw(KEY[lk()],c[i].name);
+  addMessage(`Voice ${i+1}/${c.length}: ${c[i].name}`,"bot");sample();
+});
+mk("SPEED",()=>{
+  const r=[.85,.93,1.1,1.25],cur=parseFloat(ls(KEY.rate,".93"))||1,n=r[(r.indexOf(cur)+1)%r.length]||1;
+  lsw(KEY.rate,String(n));addMessage("Speed: "+n+"x","bot");sample();
+});
+})();
+</script>
+
+<style>
+body{padding-bottom:58px}
+#jvNav{position:fixed;left:0;right:0;bottom:0;height:58px;z-index:9001;display:flex;background:rgba(2,10,20,.94);border-top:1px solid rgba(0,239,255,.35);backdrop-filter:blur(6px)}
+#jvNav button{flex:1;background:none;border:0;color:#6fb8cc;font:10px monospace;letter-spacing:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+#jvNav button b{font-size:18px;font-weight:400}
+#jvNav button.on{color:#00efff;text-shadow:0 0 10px #00efff;box-shadow:inset 0 2px 0 #00efff}
+#jvPage{position:fixed;inset:0 0 58px 0;z-index:9000;overflow:auto;padding:18px;background:radial-gradient(circle at 50% 15%,#06223a,#02060d 75%);color:#cfefff}
+#jvPage[hidden]{display:none}
+.jv-h{margin:0 0 4px;font:700 20px monospace;letter-spacing:6px;color:#00efff;text-shadow:0 0 12px rgba(0,239,255,.6)}
+.jv-s{margin:0 0 14px;font:11px monospace;letter-spacing:2px;color:#6fb8cc}
+.jv-card{border:1px solid rgba(0,239,255,.3);background:rgba(3,14,26,.7);padding:14px;border-radius:4px 14px 4px 14px;margin-bottom:14px}
+.jv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.jv-tile{padding:18px 8px;text-align:center;border:1px solid rgba(0,239,255,.3);background:rgba(0,60,100,.25);color:#dff;font:12px monospace;letter-spacing:2px;border-radius:4px 14px 4px 14px;cursor:pointer;text-decoration:none;display:block}
+.jv-tile:hover{border-color:#00efff;box-shadow:0 0 18px rgba(0,239,255,.35)}
+#jvHoloWrap{position:relative;height:min(62vh,560px);border:1px solid rgba(0,239,255,.35);border-radius:4px 18px 4px 18px;overflow:hidden;background:#010509;cursor:grab;touch-action:none}
+#jvHoloWrap canvas{width:100%;height:100%;display:block}
+.jv-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.jv-row .chip.on{color:#00efff;border-color:#00efff;background:rgba(0,239,255,.12)}
+.jv-li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(0,239,255,.15);font:13px monospace}
+.jv-li button{background:none;border:1px solid rgba(255,90,90,.5);color:#ff8a8a;border-radius:3px;font:10px monospace;padding:2px 8px;cursor:pointer}
+.jv-in{width:100%;box-sizing:border-box;padding:10px;background:rgba(0,40,70,.45);border:1px solid rgba(0,239,255,.3);color:#eaffff;font:14px monospace;border-radius:3px 10px 3px 10px}
+</style>
+<nav id="jvNav"><button data-p="home" class="on"><b>⌂</b>HOME</button><button data-p="holo"><b>◈</b>HOLOGRAM</button><button data-p="tools"><b>▦</b>APPS</button><button data-p="mem"><b>▤</b>MEMORY</button><button data-p="set"><b>⚙</b>SETTINGS</button></nav>
+<div id="jvPage" hidden></div>
+<script>
+/* MULTI-PAGE SHELL + HOLOGRAM STUDIO */
+(()=>{
+const pg=document.getElementById("jvPage"),nav=document.getElementById("jvNav"),TAU=Math.PI*2;
+const gj=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}},sj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mkp=h=>{const d=document.createElement("div");d.style.display="none";d.innerHTML=h;pg.appendChild(d);return d};
+const chip=t=>[...document.querySelectorAll(".chip")].find(b=>b.textContent===t);
+const say=cmd=>{show("home");addMessage(cmd,"user");askJarvis(cmd)};
+
+/* ---------- pages ---------- */
+const holo=mkp(`<h2 class="jv-h">HOLOGRAM STUDIO</h2><p class="jv-s">UPLOAD · DROP · PASTE ANY IMAGE → LIVE HOLOGRAM</p>
+<div id="jvHoloWrap"><canvas></canvas></div>
+<div class="jv-row"><button class="chip" data-a="up">UPLOAD IMAGE</button><button class="chip" data-a="cam">CAMERA</button><button class="chip on" data-m="points">POINTS</button><button class="chip" data-m="lines">LINES</button><button class="chip on" data-t="cyan">CYAN</button><button class="chip" data-t="gold">GOLD</button><button class="chip" data-t="orig">ORIGINAL</button><button class="chip on" data-a="bg">BG REMOVE</button><button class="chip on" data-a="auto">AUTO ROTATE</button><button class="chip" data-a="save">SAVE PNG</button></div>
+<p class="jv-s" id="jvHoloInfo">Drag on the hologram to rotate it.</p>
+<input type="file" accept="image/*" hidden id="jvF1"><input type="file" accept="image/*" capture="environment" hidden id="jvF2">`);
+const SITES=[["YouTube","https://www.youtube.com"],["Google","https://www.google.com"],["Gmail","https://mail.google.com"],["WhatsApp","https://web.whatsapp.com"],["Maps","https://maps.google.com"],["Instagram","https://www.instagram.com"],["GitHub","https://github.com"],["ChatGPT","https://chatgpt.com"],["Spotify","https://open.spotify.com"],["Amazon","https://www.amazon.in"],["Calendar","https://calendar.google.com"],["News","https://news.google.com"]];
+const CMDS=[["Briefing","morning briefing"],["Weather","weather"],["Time","what time is it"],["Help","help"]];
+const tools=mkp(`<h2 class="jv-h">APPS</h2><p class="jv-s">QUICK LAUNCH</p><div class="jv-grid">${SITES.map(s=>`<a class="jv-tile" target="_blank" rel="noopener" href="${s[1]}">${s[0].toUpperCase()}</a>`).join("")}</div>
+<p class="jv-s">ASK JARVIS</p><div class="jv-grid">${CMDS.map((c,i)=>`<button class="jv-tile" data-c="${i}">${c[0].toUpperCase()}</button>`).join("")}</div>`);
+const mem=mkp("");
+const set=mkp(`<h2 class="jv-h">SETTINGS</h2><p class="jv-s">VOICE · SESSION · DATA</p><div class="jv-card"><div class="jv-row">
+<button class="chip" data-s="VOICE">CHANGE VOICE</button><button class="chip" data-s="SPEED">VOICE SPEED</button><button class="chip" data-s="CONNECT GOOGLE">CONNECT GOOGLE</button><button class="chip" data-s="INSTALL APP">INSTALL APP</button><button class="chip" data-x="clear">CLEAR CHAT</button><button class="chip" data-x="facts">FORGET FACTS</button><button class="chip" data-x="logout">LOGOUT</button><button class="chip" data-x="reload">RELOAD APP</button></div>
+<p class="jv-s" id="jvSetInfo"></p></div>`);
+function renderMem(){
+  const f=gj("nx_facts",[]),n=gj("nx_notes",[]),r=gj("nx_rem",[]).filter(x=>x.at>Date.now());
+  const L=(a,k)=>a.length?a.map((v,i)=>`<div class="jv-li"><span>${esc(k==="nx_notes"?v.t:v)}</span><button data-k="${k}" data-i="${i}">DELETE</button></div>`).join(""):`<p class="jv-s">Nothing saved yet.</p>`;
+  mem.innerHTML=`<h2 class="jv-h">MEMORY</h2><p class="jv-s">WHAT JARVIS REMEMBERS (STORED ON THIS DEVICE)</p>
+<div class="jv-card"><p class="jv-s">FACTS ABOUT YOU</p>${L(f,"nx_facts")}</div>
+<div class="jv-card"><p class="jv-s">NOTES</p>${L(n,"nx_notes")}<div class="jv-row"><input class="jv-in" id="jvNoteIn" placeholder="New note…" style="flex:1"><button class="chip" data-x="addnote">ADD</button></div></div>
+<div class="jv-card"><p class="jv-s">ACTIVE REMINDERS</p>${r.length?r.map(x=>`<div class="jv-li"><span>${esc(x.task||"Timer")}</span><span>${new Date(x.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</span></div>`).join(""):`<p class="jv-s">No active reminders.</p>`}</div>`;
+}
+const PAGES={holo,tools,mem,set};
+function show(p){
+  [...nav.children].forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  if(p==="home"){pg.hidden=true;return}
+  pg.hidden=false;for(const k in PAGES)PAGES[k].style.display=k===p?"block":"none";pg.scrollTop=0;
+  if(p==="mem")renderMem();
+  if(p==="set")document.getElementById("jvSetInfo").textContent="Session valid until "+(+localStorage.getItem("nx_exp")?new Date(+localStorage.getItem("nx_exp")).toLocaleDateString():"n/a");
+  if(p==="holo")fit();
+}
+nav.onclick=e=>{const b=e.target.closest("button");if(b)show(b.dataset.p)};
+tools.onclick=e=>{const b=e.target.closest("[data-c]");if(b)say(CMDS[b.dataset.c][1])};
+set.onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.s){const c=chip(b.dataset.s);if(c)c.click();else addMessage("Option unavailable.","bot")}
+  const a=b.dataset.x;
+  if(a==="clear")$("clearBtn").click();
+  if(a==="facts"){sj("nx_facts",[]);b.textContent="DONE"}
+  if(a==="logout")jvLogout(false);
+  if(a==="reload")location.reload();
+};
+mem.onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.k){const a=gj(b.dataset.k,[]);a.splice(+b.dataset.i,1);sj(b.dataset.k,a);renderMem()}
+  if(b.dataset.x==="addnote"){const v=document.getElementById("jvNoteIn").value.trim();if(v){const a=gj("nx_notes",[]);a.push({t:v,d:Date.now()});sj("nx_notes",a);renderMem()}}
+};
+
+/* ---------- hologram engine ---------- */
+const hc=holo.querySelector("canvas"),x=hc.getContext("2d"),wrap=document.getElementById("jvHoloWrap"),info=document.getElementById("jvHoloInfo");
+let pts=[],rows=[],iw=1,ih=1,img=null,mode="points",tint="cyan",bgRem=true,auto=true,dY=0,drag=null,dpr=1;
+const RGB={cyan:"0,230,255",gold:"255,170,50",orig:"0,230,255"};
+function fit(){dpr=Math.min(devicePixelRatio||1,2);hc.width=hc.clientWidth*dpr;hc.height=hc.clientHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener("resize",()=>{if(!pg.hidden)fit()});
+function build(){
+  if(!img)return;
+  const k=Math.min(1,140/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(8,Math.round(img.naturalWidth*k)),h=Math.max(8,Math.round(img.naturalHeight*k));
+  const o=document.createElement("canvas");o.width=w;o.height=h;const c=o.getContext("2d",{willReadFrequently:true});c.drawImage(img,0,0,w,h);
+  const d=c.getImageData(0,0,w,h).data,at=(i,j)=>(j*w+i)*4,cn=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)],bg=[0,1,2].map(q=>cn.reduce((s,a)=>s+d[a+q],0)/4);
+  const run=rem=>{pts=[];rows=[];for(let j=0;j<h;j++){const row=[];for(let i=0;i<w;i++){const a=at(i,j),r=d[a],g=d[a+1],b=d[a+2];
+    if(d[a+3]<40||(rem&&Math.hypot(r-bg[0],g-bg[1],b-bg[2])<46))continue;
+    const l=(.299*r+.587*g+.114*b)/255,p={x:i-w/2,y:j-h/2,z:(l-.5)*34,ny:j/h,l,c:`rgb(${r},${g},${b})`,cy:`rgb(0,${150+l*105|0},255)`,cg:`rgb(255,${130+l*100|0},40)`};
+    pts.push(p);row.push(p)}rows.push(row)}};
+  iw=w;ih=h;run(bgRem);if(bgRem&&pts.length<w*h*.04)run(false);
+  info.textContent=`${pts.length.toLocaleString()} hologram points generated. Drag to rotate.`;
+}
+function load(f){
+  if(!f||!/^image\//.test(f.type))return;
+  const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{img=im;URL.revokeObjectURL(u);build()};im.src=u;
+}
+const F1=document.getElementById("jvF1"),F2=document.getElementById("jvF2");
+F1.onchange=()=>load(F1.files[0]);F2.onchange=()=>load(F2.files[0]);
+holo.onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  const grp=(attr)=>holo.querySelectorAll(`[data-${attr}]`).forEach(z=>z.classList.toggle("on",z===b));
+  if(d.m){mode=d.m;grp("m")}
+  if(d.t){tint=d.t;grp("t")}
+  if(d.a==="up")F1.click();
+  if(d.a==="cam")F2.click();
+  if(d.a==="bg"){bgRem=!bgRem;b.classList.toggle("on",bgRem);build()}
+  if(d.a==="auto"){auto=!auto;b.classList.toggle("on",auto)}
+  if(d.a==="save")hc.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="jarvis-hologram.png";a.click()});
+};
+wrap.onpointerdown=e=>{drag={x:e.clientX,y:dY};auto=false;holo.querySelector('[data-a="auto"]').classList.remove("on");wrap.setPointerCapture(e.pointerId)};
+wrap.onpointermove=e=>{if(drag)dY=drag.y+(e.clientX-drag.x)*.01};
+wrap.onpointerup=()=>{drag=null};
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f&&/^image\//.test(f.type)){e.preventDefault();show("holo");load(f)}});
+addEventListener("paste",e=>{const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type.startsWith("image/"));if(it){show("holo");load(it.getAsFile())}});
+
+function draw(ms){
+  requestAnimationFrame(draw);
+  if(pg.hidden||holo.style.display==="none"||document.hidden)return;
+  const W=hc.clientWidth,H=hc.clientHeight;if(!W||hc.width!==Math.round(W*dpr))fit();
+  const t=ms/1000,cx=W/2,cy=H*.46,by=H*.88,rgb=RGB[tint];
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;
+  const g=x.createRadialGradient(cx,H*.5,10,cx,H*.5,H*.85);g.addColorStop(0,"#031a2b");g.addColorStop(1,"#010509");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.globalCompositeOperation="lighter";
+  const bm=x.createLinearGradient(0,by,0,cy-H*.38);bm.addColorStop(0,`rgba(${rgb},.22)`);bm.addColorStop(1,`rgba(${rgb},0)`);
+  x.fillStyle=bm;x.beginPath();x.moveTo(cx-W*.14,by);x.lineTo(cx+W*.14,by);x.lineTo(cx+W*.3,cy-H*.38);x.lineTo(cx-W*.3,cy-H*.38);x.fill();
+  for(let k=0;k<3;k++){x.strokeStyle=`rgba(${rgb},${.8-k*.22})`;x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*(.14+k*.035),H*(.03+k*.008),0,0,TAU);x.stroke()}
+  if(pts.length){
+    const s=Math.min(W,H)*.66/Math.max(iw,ih),yaw=(auto?Math.sin(t*.6)*.7:0)+dY,cs=Math.cos(yaw),sn=Math.sin(yaw),sy=(t*.3)%1.2-.1,fl=.88+.12*Math.random();
+    const gl=Math.random()<.025?{y:Math.random(),o:(Math.random()-.5)*16}:null,sz=Math.max(1.2,s*.9);
+    const P=p=>{const X=p.x*s,Z=p.z*s,rx=X*cs+Z*sn,rz=-X*sn+Z*cs,f=1/(1+rz/(W*.9));return[cx+rx*f+(gl&&Math.abs(p.ny-gl.y)<.05?gl.o:0),cy+p.y*s*f,f]};
+    if(mode==="points"){
+      for(const p of pts){const q=P(p),sc=Math.abs(p.ny-sy)<.025;x.globalAlpha=(sc?1:.3+.6*p.l)*fl;x.fillStyle=sc?"#fff":tint==="orig"?p.c:tint==="gold"?p.cg:p.cy;x.fillRect(q[0],q[1],sz*q[2],sz*q[2])}
+    }else{
+      x.lineWidth=1;x.strokeStyle=tint==="orig"?"rgb(160,230,255)":`rgb(${rgb})`;x.globalAlpha=.6*fl;
+      for(let j=0;j<rows.length;j+=2){const r=rows[j];if(r.length<2)continue;x.beginPath();let prev=null;for(const p of r){const q=P(p);(prev&&p.x-prev.x===1)?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);prev=p}x.stroke()}
+    }
+  }else{
+    x.globalAlpha=.8;x.fillStyle=`rgb(${rgb})`;x.font="13px monospace";x.textAlign="center";x.fillText("UPLOAD · DROP · PASTE AN IMAGE",cx,cy);
+  }
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;x.fillStyle="rgba(0,0,0,.18)";for(let y=0;y<H;y+=3)x.fillRect(0,y,W,1);
+}
+requestAnimationFrame(draw);
+
+/* voice / text command: "hologram" opens the studio */
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  if(/hologram|होलोग्राम/i.test(String(m))){show("holo");const t="Hologram studio is ready, sir. Upload, drop or paste an image.";addMessage(t,"bot");speak(t);return}
+  return prev(m);
+};
+})();
+</script>
+
+<script>
+/* CONNECT GOOGLE: asks the worker (with login token) for a one-time Google consent link */
+window.jvGoogle=async()=>{
+  const w=window.open("","_blank");
+  try{
+    const r=await fetch(AI_ENDPOINT.replace(/\/?$/,"/")+"auth/link",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:"{}"});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401){if(w)w.close();jvLogout(true);return}
+    if(!d.url)throw new Error(d.error||"could not start");
+    if(w)w.location.href=d.url;else location.href=d.url;
+  }catch(e){if(w)w.close();addMessage("Google connect failed: "+e.message,"bot")}
+};
+</script>
+<script>
+/* PHONE CONTROL: web-level device features + automation bridge (MacroDroid/Tasker webhook) */
+(()=>{
+const lsg=k=>{try{return localStorage.getItem(k)||""}catch{return""}};
+const say=(t,link)=>{addMessage(t,"bot");if(link){const a=document.createElement("a");a.className="msg-link";a.href=link;a.textContent="TAP TO OPEN ↗";$("chat").lastChild.appendChild(a);$("chat").scrollTop=$("chat").scrollHeight}lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+let ts=null;
+async function torch(on){
+  try{
+    if(!on){if(ts){ts.getTracks().forEach(t=>t.stop());ts=null}say("Flashlight off.");return}
+    ts=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    await ts.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]});say("Flashlight on, sir.");
+  }catch{if(ts){ts.getTracks().forEach(t=>t.stop());ts=null}say("This phone or browser does not allow flashlight control from a web app. Set up PHONE LINK in Settings instead.")}
+}
+async function hook(id){
+  const base=lsg("nx_hook");
+  if(!base){say("Phone link is not set up. Open SETTINGS, then PHONE LINK, and paste your MacroDroid webhook URL.");return}
+  try{await fetch(base.replace(/\/?$/,"/")+id,{mode:"no-cors"});say("Command sent: "+id.replace(/_/g," ")+". Your phone automation will carry it out.")}
+  catch{say("I could not reach the phone automation service.")}
+}
+const ACT=[
+ [/wi-?fi.*\b(off|band|stop)\b|\b(off|band)\b.*wi-?fi/,"wifi_off"],[/wi-?fi.*\b(on|chalu|start)\b|\b(on|chalu)\b.*wi-?fi/,"wifi_on"],
+ [/bluetooth.*\b(off|band)\b|\b(off|band)\b.*bluetooth/,"bt_off"],[/bluetooth.*\b(on|chalu)\b|\b(on|chalu)\b.*bluetooth/,"bt_on"],
+ [/(volume|awaaz|awaz).*(up|badha|increase|zyada)/,"vol_up"],[/(volume|awaaz|awaz).*(down|kam|decrease|ghata)/,"vol_down"],[/\bmute\b|silent mode/,"mute"],
+ [/brightness.*(up|badha|increase|zyada)/,"bright_up"],[/brightness.*(down|kam|decrease)/,"bright_down"],
+ [/(do not disturb|dnd).*(off|band)/,"dnd_off"],[/(do not disturb|dnd).*(on|chalu)/,"dnd_on"],
+ [/lock (the )?(phone|screen)|phone lock/,"lock"],[/screenshot/,"screenshot"]
+];
+const APP={whatsapp:"whatsapp://send",instagram:"instagram://app",youtube:"vnd.youtube://",spotify:"spotify:",telegram:"tg://",snapchat:"snapchat://",maps:"geo:0,0?q="};
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m).trim(),t=raw.toLowerCase();let r;
+  if(/flash ?light|torch|टॉर्च/.test(t)){await torch(!/\b(off|band|bujha)\b/.test(t));return}
+  if(/\bvibrat/.test(t)){if(navigator.vibrate){navigator.vibrate([300,100,300]);say("Vibrating.")}else say("Vibration is not supported here.");return}
+  if(/^share (that|this|it|reply)/.test(t)){if(navigator.share)navigator.share({text:lastAIText}).catch(()=>{});else say("Sharing is not supported here.");return}
+  if(/(open|start) (the )?camera|selfie|photo (kheench|lo)/.test(t)){document.querySelector('#jvNav [data-p="holo"]').click();setTimeout(()=>document.getElementById("jvF2").click(),80);say("Opening the camera. Your photo will turn into a hologram.");return}
+  if(r=raw.match(/^(?:sms|text|message)\s+(\+?\d[\d\s-]{7,14})\s+(.+)$/i)){let n=r[1].replace(/[^\d+]/g,"");if(/^\d{10}$/.test(n))n="+91"+n;const u=`sms:${n}?body=${encodeURIComponent(r[2])}`;say("Message ready. Tap to open it and press send.",u);return}
+  if(/\bapp\b/.test(t)&&/\b(open|kholo|khol|launch|start)\b/.test(t)){const k=Object.keys(APP).find(k=>t.includes(k));if(k){say("Opening the "+k+" app.",APP[k]);try{location.href=APP[k]}catch{}return}}
+  for(const [re,id] of ACT)if(re.test(t)){await hook(id);return}
+  if(r=t.match(/^phone (\w+)$/)){await hook(r[1]);return}
+  return prev(m);
+};
+/* settings card */
+const h=[...document.querySelectorAll("#jvPage h2")].find(x=>x.textContent==="SETTINGS");
+if(h){
+  h.parentElement.insertAdjacentHTML("beforeend",`<div class="jv-card"><p class="jv-s">PHONE LINK: MacroDroid webhook base URL</p><input class="jv-in" id="jvHook" placeholder="https://trigger.macrodroid.com/YOUR-DEVICE-ID"><div class="jv-row"><button class="chip" id="jvHookSave">SAVE</button><button class="chip" id="jvHookTest">TEST (id: test)</button></div></div>`);
+  const i=document.getElementById("jvHook");i.value=lsg("nx_hook");
+  document.getElementById("jvHookSave").onclick=()=>{try{localStorage.setItem("nx_hook",i.value.trim())}catch{}document.getElementById("jvHookSave").textContent="SAVED"};
+  document.getElementById("jvHookTest").onclick=()=>{try{localStorage.setItem("nx_hook",i.value.trim())}catch{}hook("test")};
+}
+})();
+</script>
+
+<script>
+/* NATIVE ANDROID BRIDGE: active only inside the NOVEX Jarvis APK */
+(()=>{
+const NP=window.NovexPhone;if(!NP||!NP.available||!NP.available())return;
+const prev=window.askJarvis;
+const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const M=[
+ [/\bunmute\b/i,"unmute"],
+ [/(flash ?light|torch).*\b(off|band)\b|\b(off|band)\b.*(flash ?light|torch)/i,"torch_off"],
+ [/flash ?light|torch|टॉर्च/i,"torch_on"],
+ [/volume (?:to |set to |at )?(\d{1,3})/i,"set_volume",1],
+ [/volume.*(up|badha|zyada|increase)/i,"vol_up"],[/volume.*(down|kam|ghata|decrease)/i,"vol_down"],[/\bmute\b|silent mode/i,"mute"],
+ [/brightness (?:to |set to |at )?(\d{1,3})/i,"set_brightness",1],
+ [/brightness.*(up|badha|zyada|increase)/i,"bright_up"],[/brightness.*(down|kam|decrease)/i,"bright_down"],
+ [/(do not disturb|dnd).*\b(off|band)\b/i,"dnd_off"],[/(do not disturb|dnd)/i,"dnd_on"],
+ [/^(?=.*\b(on|off|chalu|band|turn|settings)\b).*wi-?fi/i,"wifi_panel"],[/^(?=.*\b(on|off|chalu|band|turn|settings)\b).*bluetooth/i,"bt_panel"],
+ [/lock (the )?(phone|screen)|phone lock/i,"lock"],[/screenshot/i,"screenshot"],
+ [/^(go )?home( screen)?$|go home/i,"home"],[/^go back$|peeche jao/i,"back"],[/recent apps|^recents$/i,"recents"],
+ [/(open|show|kholo).*notification/i,"notifications"],[/quick settings/i,"quick_settings"],
+ [/scroll down|neeche scroll/i,"scroll_down"],[/scroll up|upar scroll/i,"scroll_up"],
+ [/^(?:tap|click|press) (?:on )?(.+)$/i,"tap_text",1],[/^type (.+)$/i,"type_text",1],
+ [/read (my |the )?screen|screen (par|pe) kya hai/i,"read_screen"],
+ [/\bbattery\b/i,"battery"],
+ [/(next|agla) (song|track|gaana)/i,"media_next"],[/(previous|pichla) (song|track|gaana)/i,"media_prev"],[/^(pause|rok do)( music| song)?$/i,"media_pause"],[/^(resume|play music|gaana chalao)$/i,"media_play"],
+ [/^call (\+?\d[\d\s-]{7,14})/i,"call",1],
+ [/^(?:sms|text) (\+?\d[\d\s-]{7,14}) (.+)/i,"sms"],
+ [/set (?:an )?alarm (?:for |at )?(\d{1,2})(?::(\d{2}))? ?(am|pm)?/i,"alarm"],
+ [/^(?:open|launch|kholo|khol) (.+?)(?: app| kholo)?$/i,"open_app",1]
+];
+window.askJarvis=async m=>{
+  const raw=String(m).trim();
+  for(const [re,act,i] of M){
+    const r=raw.match(re);if(!r)continue;
+    let arg=i?(r[i]||""):"";
+    if(act==="alarm"){let h=+r[1];const mi=+(r[2]||0);if(/pm/i.test(r[3]||"")&&h<12)h+=12;if(/am/i.test(r[3]||"")&&h===12)h=0;arg=h+":"+mi}
+    if(act==="sms")arg=r[1]+"|"+r[2];
+    if(act==="open_app"&&/^(hologram|camera|notes?|memory|settings|apps?|home|briefing)$/i.test(arg.trim()))break;
+    const out=String(NP.run(act,arg));
+    if(act==="open_app"&&/not found/i.test(out))break;
+    say(out.replace(/^(OK|ERROR): ?/,""));return;
+  }
+  return prev(m);
+};
+/* native speech recognition (WebView has none) */
+const wb=$("wakeBtn");if(wb)wb.style.display="none";
+$("micBtn").onclick=()=>{NP.listen($("lang").value);setStatus("LISTENING...")};
+window.onNativeSpeech=t=>{if(t){addMessage(t,"user");askJarvis(t)}else setStatus("SYSTEM READY")};
+/* chips */
+const ch=document.querySelector(".chips");
+if(ch){const b=document.createElement("button");b.className="chip";b.textContent=NP.accessibilityOn()?"CONTROL: ON":"ENABLE CONTROL";b.onclick=()=>NP.openAccessibilitySettings();ch.appendChild(b)}
+})();
+</script>
+
+<script>
+/* IDENTITY + CONFIDENTIALITY: fixed answers (the AI model is also told these rules on the server) */
+(()=>{
+const hi=()=>$("lang").value==="hi-IN",L=(e,h)=>hi()?h:e;
+const YOU=/(\byou\b|\byour\b|tumhe|tumhar|tujhe|tera|teri|aapko|aapka|aapki|aapke|jarvis)/i;
+const WHO=/(who|kisne|kaun|kon).*(made|created|built|banaya|develop|owner|creator|maker|malik)|(creator|maker|owner|developer|malik)/i;
+const PRIV=/(storage|database|server|api ?key|password|source code|system prompt|personal (detail|info)|private (detail|info)|kahan.*(save|store|rakh)|where.*(stored|saved|hosted))/i;
+const MINE=/(phone|mobile|device|\bmera\b|\bmeri\b|\bmere\b|\bmy\b)/i;
+const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const t=String(m);
+  if(YOU.test(t)&&WHO.test(t)&&!/(who|kaun|kon)\s+(is|hai)\s+naved/i.test(t)){say(L("I was created by Naved sir.","मुझे नवेद सर ने बनाया है।"));return}
+  if(YOU.test(t)&&PRIV.test(t)&&!MINE.test(t)){say(L("Naved sir has instructed me not to share that information.","नवेद सर ने मुझे ये जानकारी बताने से मना किया है।"));return}
+  return prev(m);
+};
+})();
+</script>
+<style>
+/* ORANGE THEME: full-screen particle orb, floating glass chat, everything recoloured warm */
+html,body{background:#000!important}
+#holoCanvas,.ambient-hud,aside.left,aside.right,.metrics,.core,.core-label,.core-readout{display:none!important}
+#jvOrb{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:none;cursor:pointer}
+.app{position:relative;z-index:1;background:none!important;pointer-events:none}
+header,.core-section,.chat-panel{filter:hue-rotate(205deg) saturate(1.15)}
+.layout,.center{display:block!important;padding:0!important;background:none!important;pointer-events:none}
+header{pointer-events:auto;background:transparent!important;border:0!important}
+.core-section{position:fixed!important;left:0;right:0;top:calc(58px + env(safe-area-inset-top,0px));text-align:center;pointer-events:none;background:none!important;border:0!important;height:auto!important;min-height:0!important}
+#status{display:inline-block;font:600 11px monospace;letter-spacing:5px;padding:5px 14px;border:1px solid rgba(0,239,255,.35);border-radius:20px;background:rgba(0,0,0,.45)}
+.chat-panel{position:fixed!important;left:50%;bottom:66px;transform:translateX(-50%);width:min(720px,94vw);max-height:48vh;pointer-events:auto;background:rgba(0,0,0,.42)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(0,239,255,.25)!important;border-radius:22px!important;clip-path:none!important;padding:10px!important;overflow-y:auto;box-shadow:0 0 40px rgba(0,0,0,.6)}
+.chat-panel .panel-title{display:none!important}
+.chat-panel .chat{max-height:22vh;overflow:auto}
+.chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px}
+.chip{flex:0 0 auto;white-space:nowrap}
+#jvNav,#jvPage,#jvLogin{filter:hue-rotate(205deg) saturate(1.15)}
+#jvNav{background:rgba(0,0,0,.8)!important}
+#jvHoloWrap canvas{filter:hue-rotate(-205deg)}
+</style>
+<script>
+/* 3D PARTICLE ORB v2: differential rotation, vortex when thinking, radial pulses when speaking, bloom */
+(()=>{
+const cv=document.createElement("canvas");cv.id="jvOrb";document.body.prepend(cv);
+const x=cv.getContext("2d"),bc=document.createElement("canvas"),bx=bc.getContext("2d"),TAU=Math.PI*2,cl=document.body.classList;
+let W=0,H=0,dpr=1;
+const fit=()=>{dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);bc.width=Math.ceil(W/6);bc.height=Math.ceil(H/6)};
+fit();addEventListener("resize",fit);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,N=innerWidth<700?1500:2600;
+const P=[],SP=[];
+for(let i=0;i<N;i++){const u=Math.random()*2-1,a=Math.random()*TAU,s=Math.sqrt(1-u*u),q=Math.random();
+  P.push({x:Math.cos(a)*s,y:u,z:Math.sin(a)*s,r:q<.62?.8+Math.random()*.16:q<.9?.2+Math.random()*.55:1.05+Math.random()*.5,ph:Math.random()*TAU,w:.3+Math.random()*.7,sz:.5+Math.random()*1.5})}
+for(let i=0;i<54;i++){const u=Math.random()*2-1,a=Math.random()*TAU,s=Math.sqrt(1-u*u);SP.push({x:Math.cos(a)*s,y:u,z:Math.sin(a)*s,l:.8+Math.random()*.7,ph:Math.random()*TAU})}
+const RING=[{r:.95,tx:1.1,tz:.3,sp:.5,st:0,ln:4.2,w:4},{r:1.08,tx:.5,tz:-.8,sp:-.35,st:1,ln:5.6,w:1.2},{r:.88,tx:1.4,tz:1.2,sp:.7,st:2,ln:2.6,w:2.5}];
+const CFG={idle:{e:.4,s:1,h:24,l:56},listen:{e:.75,s:1.4,h:17,l:64},think:{e:.95,s:3.2,h:40,l:68},speak:{e:1,s:1.8,h:27,l:60}};
+const mode=()=>cl.contains("ai-speaking")?"speak":cl.contains("ai-thinking")?"think":cl.contains("ai-listening")?"listen":"idle";
+let e=.4,spin=1,hue=24,lig=56,t=0,ang=0,burst=0,last="idle",waves=[],lw=0,dY=0,dX=0,drag=null,moved=0,act=N,fs=0,fc=0,lt=performance.now();
+cv.onpointerdown=ev=>{drag={x:ev.clientX,y:ev.clientY,a:dY,b:dX};moved=0;cv.setPointerCapture(ev.pointerId)};
+cv.onpointermove=ev=>{if(!drag)return;moved=Math.max(moved,Math.abs(ev.clientX-drag.x)+Math.abs(ev.clientY-drag.y));dY=drag.a+(ev.clientX-drag.x)*.006;dX=drag.b+(ev.clientY-drag.y)*.004};
+cv.onpointerup=()=>{if(drag&&moved<8)$("micBtn").click();drag=null};
+function frame(now){
+  requestAnimationFrame(frame);
+  if(document.hidden)return;
+  fs+=now-lt;lt=now;if(++fc===90){if(fs/90>28&&act>800)act=Math.round(act*.7);fs=0;fc=0}
+  const m=mode(),c=CFG[m];
+  if(m!==last){burst=1;waves.push(0);last=m}
+  e+=(c.e-e)*.05;spin+=(c.s*(reduce?.25:1)-spin)*.04;hue+=(c.h-hue)*.05;lig+=(c.l-lig)*.05;t+=.016*spin;ang+=.006*spin;burst*=.94;
+  const sp=m==="speak"?.1+.09*Math.abs(Math.sin(t*6.7)*Math.sin(t*2.1))+.03*Math.sin(t*13):0,sh=m==="listen"?-.09+.03*Math.sin(t*9):0,th=m==="think";
+  if(m==="speak"&&t-lw>.55){waves.push(0);lw=t}
+  const R=Math.min(W*.36,H*.27),k=R/170,cx=W/2,cy=H*.31,yaw=ang+dY,tl=.3*Math.sin(t*.2)+dX+.25,cX=Math.cos(tl),sX=Math.sin(tl);
+  const col=`hsl(${hue},100%,${lig}%)`,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  x.setTransform(dpr,0,0,dpr,0,0);x.globalCompositeOperation="source-over";x.globalAlpha=1;x.clearRect(0,0,W,H);
+  x.globalCompositeOperation="lighter";
+  /* core glow */
+  let rg=R*(.62+sp*.5+burst*.15),g=x.createRadialGradient(cx,cy,0,cx,cy,rg);
+  g.addColorStop(0,`rgba(255,250,230,${.55+e*.4})`);g.addColorStop(.22,`hsla(${hue},100%,58%,${.28+e*.3})`);g.addColorStop(1,`hsla(${hue-8},100%,45%,0)`);
+  x.fillStyle=g;x.beginPath();x.arc(cx,cy,rg,0,TAU);x.fill();
+  /* particles */
+  x.fillStyle=col;
+  for(let i=0;i<act;i++){
+    const p=P[i],r=p.r*(1+.03*Math.sin(t*1.3)+sh+(sp?Math.sin(p.ph*3+t*10)*sp:0)+burst*.22*(p.r>.8?1:.3)+.04*Math.sin(t*1.6+p.ph));
+    const yw=yaw*(.6+p.w*.8)+(th?p.y*2.2*e:0),c1=Math.cos(yw),s1=Math.sin(yw);
+    const x1=p.x*c1+p.z*s1,z1=-p.x*s1+p.z*c1,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX,f=1/(1-z2*.22),sz=p.sz*k*(.55+.6*z2)*(1+sp*2);
+    x.globalAlpha=Math.min(1,(.18+.7*(z2+1)/2)*(.45+e*.55)*(p.r>1?.55:1));
+    x.fillRect(cx+x1*r*R*f-sz/2,cy+y2*r*R*f-sz/2,sz,sz);
+  }
+  /* spikes */
+  x.beginPath();
+  for(const s of SP){
+    const x1=s.x*cs+s.z*sn,z1=-s.x*sn+s.z*cs,y2=s.y*cX-z1*sX,L=s.l*R*(1+.1*Math.sin(t*3+s.ph)+sp*2+(th?.25:0)+burst*.4);
+    x.moveTo(cx+x1*R*.06,cy+y2*R*.06);x.lineTo(cx+x1*L,cy+y2*L);
+  }
+  x.strokeStyle=col;x.lineWidth=.8*k;x.globalAlpha=.28+e*.35;x.stroke();
+  /* orbit rings with comet head */
+  for(const q of RING){
+    const tz=q.tz+t*.1,tx=q.tx+Math.sin(t*.3+q.st)*.4,a0=q.st+t*q.sp*(th?2:1),cz=Math.cos(tz),sz=Math.sin(tz),cx2=Math.cos(tx),sx=Math.sin(tx);
+    const pt=th2=>{const lx=Math.cos(th2)*q.r*R,ly=Math.sin(th2)*q.r*R,rx=lx*cz-ly*sz,ry=lx*sz+ly*cz,ry2=ry*cx2,rz=ry*sx;return[cx+rx*cs+rz*sn,cy+ry2*cX-(-rx*sn+rz*cs)*sX]};
+    x.beginPath();
+    for(let i=0;i<=72;i++){const p=pt(a0+q.ln*i/72);i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}
+    x.strokeStyle=col;x.lineWidth=q.w*3*k;x.globalAlpha=.1;x.stroke();x.lineWidth=q.w*k;x.globalAlpha=.8;x.stroke();
+    const h=pt(a0+q.ln);x.globalAlpha=.9;x.fillStyle="#fff";x.beginPath();x.arc(h[0],h[1],2.6*k,0,TAU);x.fill();x.globalAlpha=.25;x.fillStyle=col;x.beginPath();x.arc(h[0],h[1],9*k,0,TAU);x.fill();
+  }
+  /* shock waves */
+  waves=waves.map(w=>w+.016).filter(w=>w<1);
+  for(const w of waves){x.beginPath();x.arc(cx,cy,R*(.4+1.2*w),0,TAU);x.strokeStyle=col;x.lineWidth=1.6*k;x.globalAlpha=.55*(1-w);x.stroke()}
+  /* hot centre */
+  rg=R*.13*(1+sp);g=x.createRadialGradient(cx,cy,0,cx,cy,rg);g.addColorStop(0,"#fff");g.addColorStop(1,`hsla(${hue},100%,60%,0)`);
+  x.globalAlpha=1;x.fillStyle=g;x.beginPath();x.arc(cx,cy,rg,0,TAU);x.fill();
+  /* bloom */
+  bx.clearRect(0,0,bc.width,bc.height);bx.drawImage(cv,0,0,bc.width,bc.height);
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=.85;x.drawImage(bc,0,0,cv.width,cv.height);
+  x.globalAlpha=1;x.globalCompositeOperation="source-over";
+}
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
