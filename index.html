@@ -1599,7 +1599,7 @@ cv.onpointermove=ev=>{if(!drag)return;moved=Math.max(moved,Math.abs(ev.clientX-d
 cv.onpointerup=()=>{if(drag&&moved<8)$("micBtn").click();drag=null};
 function frame(now){
   requestAnimationFrame(frame);
-  if(document.hidden)return;
+  if(document.hidden||(window.JV_STYLE&&window.JV_STYLE!=="orb"))return;
   const pg=document.getElementById("jvPage"),lgn=document.getElementById("jvLogin");
   if((pg&&!pg.hidden)||(lgn&&!lgn.hidden)){lt=now;return}
   fs+=now-lt;lt=now;if(++fc===45){if(fs/45>24){if(act>700)act=Math.round(act*.75);else bloom=false}fs=0;fc=0}
@@ -1651,6 +1651,147 @@ function frame(now){
   if(bloom){bx.clearRect(0,0,bc.width,bc.height);bx.drawImage(cv,0,0,bc.width,bc.height);
   x.setTransform(1,0,0,1,0,0);x.globalAlpha=.85;x.drawImage(bc,0,0,cv.width,cv.height)}
   x.globalAlpha=1;x.globalCompositeOperation="source-over";
+}
+requestAnimationFrame(frame);
+})();
+</script>
+
+<style>
+/* PHONE-FIRST SHELL */
+html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
+.app,.chat-panel,.core-section{display:none!important}
+#jvStage{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#jvTop{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;pointer-events:none}
+#jvTop>*{pointer-events:auto}
+#jvTop b{font:700 12px monospace;letter-spacing:3px;color:#ffb066;text-shadow:0 0 12px #ff8a1f;white-space:nowrap}
+#status{position:static!important;margin:0 0 0 auto!important;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px monospace!important;letter-spacing:2px!important;padding:5px 10px!important;border:1px solid rgba(255,138,31,.5)!important;border-radius:14px!important;background:rgba(0,0,0,.55)!important;color:#ffb066!important;box-shadow:none!important}
+#lang{width:62px;height:auto!important;padding:5px 4px!important;border-radius:12px!important;clip-path:none!important;background:rgba(0,0,0,.55)!important;color:#ffcf99!important;border:1px solid rgba(255,138,31,.4)!important;font:11px monospace!important}
+#jvSty{width:34px;height:30px;border-radius:15px;border:1px solid rgba(255,138,31,.5);background:rgba(0,0,0,.55);color:#ffb066;font-size:15px}
+#jvDock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom,0px));width:min(600px,100%);box-sizing:border-box;z-index:5;display:flex;flex-direction:column;gap:8px;padding:0 10px;pointer-events:none}
+#jvDock>*{pointer-events:auto}
+#chat{max-height:28vh!important;overflow-y:auto!important;display:flex!important;flex-direction:column;gap:8px;background:none!important;border:0!important;box-shadow:none!important;padding:16px 2px 2px!important;-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%);scrollbar-width:none}
+.message{max-width:88%;padding:9px 13px!important;border-radius:18px 18px 18px 6px!important;clip-path:none!important;background:rgba(24,12,4,.8)!important;border:1px solid rgba(255,138,31,.3)!important;color:#fff1e2!important;font-size:14px;line-height:1.45;box-shadow:none!important;animation:none!important}
+.message.user{align-self:flex-end;border-radius:18px 18px 6px 18px!important;background:rgba(255,138,31,.24)!important}
+.message.bot{align-self:flex-start}
+.message-label{display:none!important}
+.msg-link{color:#ffb066!important;border-color:rgba(255,138,31,.5)!important}
+#jvQ{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+#jvQ button{flex:0 0 auto;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,138,31,.4);background:rgba(0,0,0,.6);color:#ffcf99;font:600 12px monospace;letter-spacing:1px}
+#jvQ button:first-child{background:rgba(255,138,31,.28);color:#fff}
+#jvIn{display:flex;align-items:center;gap:8px;padding:6px;border-radius:30px;background:rgba(0,0,0,.65);border:1px solid rgba(255,138,31,.5)}
+#userInput{flex:1;min-width:0;width:auto!important;background:none!important;border:0!important;outline:0!important;color:#fff!important;font-size:16px!important;padding:8px 4px!important;box-shadow:none!important;clip-path:none!important;height:auto!important}
+#micBtn,#sendBtn{flex:0 0 44px!important;width:44px!important;height:44px!important;border-radius:50%!important;clip-path:none!important;border:0!important;padding:0!important;font-size:0!important;display:grid!important;place-items:center;background:linear-gradient(135deg,#ff8a1f,#ffb347)!important;box-shadow:0 0 18px rgba(255,138,31,.55)!important}
+#micBtn:before{content:"🎙";font-size:20px}
+#sendBtn:before{content:"➤";font-size:18px;color:#ffd6a8}
+#sendBtn{background:rgba(255,138,31,.22)!important;box-shadow:none!important}
+#jvNav{height:calc(58px + env(safe-area-inset-bottom,0px))!important;padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+#jvCmd{position:fixed;left:0;right:0;bottom:0;height:80vh;z-index:9500;background:rgba(10,5,2,.97);border-top:1px solid rgba(255,138,31,.5);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .28s;display:flex;flex-direction:column;color:#ffe9d2}
+#jvCmd.on{transform:none}
+#jvCmdHd{display:flex;gap:8px;padding:14px}
+#jvCmdQ{flex:1;min-width:0;padding:10px 14px;border-radius:20px;border:1px solid rgba(255,138,31,.4);background:rgba(255,255,255,.05);color:#fff;font-size:16px;outline:0}
+#jvCmdX{width:42px;border-radius:21px;border:1px solid rgba(255,138,31,.4);background:none;color:#ffb066;font-size:16px}
+#jvCmdBd{flex:1;overflow-y:auto;padding:0 14px 10px}
+#jvCmdBd h3{font:700 11px monospace;letter-spacing:3px;color:#ff9a3d;margin:16px 0 8px}
+.cg{display:flex;flex-wrap:wrap;gap:8px}
+.cb{padding:9px 13px;border-radius:14px;border:1px solid rgba(255,138,31,.35);background:rgba(255,138,31,.08);color:#ffe1c2;font:13px sans-serif}
+.cb.ask:after{content:" …";opacity:.7}
+#jvCmdFt{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,138,31,.25)}
+#jvCmdFt .btn{flex:1;clip-path:none!important;border-radius:14px!important;font:600 11px monospace!important;padding:10px 4px!important}
+</style>
+<script>
+/* PHONE UI: rearranges the existing Jarvis parts into a phone layout + NEW animations (PLASMA, GLOBE) + ALL commands */
+(()=>{
+const mk=(t,id,h)=>{const e=document.createElement(t);if(id)e.id=id;if(h!=null)e.innerHTML=h;return e};
+const run=t=>{addMessage(t,"user");askJarvis(t)};
+const clickChip=re=>{const b=[...document.querySelectorAll(".chip")].find(x=>re.test(x.textContent));if(b)b.click();else addMessage("That option is not available here.","bot")};
+/* ---------- layout ---------- */
+const top=mk("div","jvTop","<b>NOVEX JARVIS</b>");top.append($("status"),$("lang"));
+const sty=mk("button","jvSty","◐");top.append(sty);
+const dock=mk("div","jvDock"),q=mk("div","jvQ"),inp=mk("div","jvIn");
+$("userInput").placeholder="Type or tap the mic…";$("userInput").setAttribute("enterkeyhint","send");
+inp.append($("micBtn"),$("userInput"),$("sendBtn"));dock.append($("chat"),q,inp);
+const sheet=mk("div","jvCmd",`<div id="jvCmdHd"><input id="jvCmdQ" placeholder="Search all commands…" autocomplete="off"><button id="jvCmdX">✕</button></div><div id="jvCmdBd"></div><div id="jvCmdFt"></div>`);
+document.body.append(top,dock,sheet);
+$("jvCmdFt").append($("speakBtn"),$("stopBtn"),$("clearBtn"));
+const open=()=>sheet.classList.add("on"),close=()=>sheet.classList.remove("on");
+[["⌘ COMMANDS",open],["Weather",()=>run("weather")],["Time",()=>run("what time is it")],["Briefing",()=>run("morning briefing")],["Flashlight",()=>run("flashlight on")],["Notes",()=>run("show notes")],["Hologram",()=>run("hologram")]].forEach(([l,f])=>{const b=mk("button",null,l);b.onclick=f;q.append(b)});
+/* ---------- all commands ---------- */
+const CMDS=[
+["BASICS","What time is it|what time is it","Today's date|what's the date","Weather|weather","Weather in…|weather in |1","Battery|battery","Morning briefing|morning briefing","System status|status","Help|help"],
+["TIMERS · NOTES · MEMORY","Timer 5 minutes|set timer 5 minutes","Remind me…|remind me in 10 minutes to |1","Cancel timers|cancel timers","Add note…|note |1","Show notes|show notes","Delete notes|delete notes","Remember…|remember |1","My name is…|my name is |1","I live in…|i live in |1","Forget everything|forget everything"],
+["MATHS · FUN","Calculate…|calculate |1","25% of 480|25 percent of 480","Flip a coin|flip a coin","Roll dice|roll a dice"],
+["WEB · MEDIA","Search…|search |1","Play song…|play |1","Open YouTube|open youtube","Open Gmail|open gmail","Open WhatsApp|open whatsapp","Open website…|open |1","Next song|next song","Pause music|pause","Resume music|play music"],
+["MAPS","Directions to…|directions to |1","Restaurants near me|restaurants near me","Where am I|where am i"],
+["GOOGLE (after Connect)","Calendar today|calendar me aaj kya hai","Unread emails|mere unread emails batao","Add event…|calendar me event daal do |1","Draft email…|mail likho |1"],
+["CALLS · MESSAGES","Call…|call |1","SMS…|sms |1","WhatsApp message…|whatsapp |1"],
+["PHONE CONTROL (APK)","Flashlight on|flashlight on","Flashlight off|flashlight off","Volume up|volume up","Volume down|volume down","Volume 50|volume 50","Mute|mute","Brightness up|brightness up","Brightness down|brightness down","Do not disturb on|do not disturb on","Do not disturb off|do not disturb off","Wi-Fi panel|turn on wifi","Bluetooth|turn on bluetooth","Open app…|open |1","Go home|go home","Go back|go back","Recent apps|recent apps","Notifications|open notifications","Quick settings|quick settings","Screenshot|screenshot","Lock phone|lock phone","Scroll down|scroll down","Scroll up|scroll up","Tap…|tap |1","Type…|type |1","Read my screen|read my screen","Set alarm…|set alarm 7:30 am|1","Open camera|open camera","Vibrate|vibrate"],
+["SYSTEM","Open hologram studio|hologram","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep"],
+["SETUP","Change voice|@VOICE","Voice speed|@SPEED","Connect Google|@CONNECT","Enable phone control|@CONTROL","Install app|@INSTALL","Logout|@LOGOUT"]
+];
+const bd=$("jvCmdBd");
+for(const [cat,...items] of CMDS){
+  bd.append(mk("h3",null,cat));const g=mk("div");g.className="cg";
+  for(const it of items){const [l,c,a]=it.split("|"),b=mk("button",null,l);b.className="cb"+(a?" ask":"");b.dataset.c=c;b.dataset.a=a||"";g.append(b)}
+  bd.append(g);
+}
+bd.onclick=e=>{
+  const b=e.target.closest(".cb");if(!b)return;close();const c=b.dataset.c;
+  if(c[0]==="@"){const m={"@VOICE":/^VOICE$/,"@SPEED":/^SPEED$/,"@CONNECT":/CONNECT GOOGLE/,"@CONTROL":/CONTROL/,"@INSTALL":/INSTALL/,"@LOGOUT":/LOGOUT/}[c];clickChip(m);return}
+  if(b.dataset.a){$("userInput").value=c;$("userInput").focus()}else run(c);
+};
+$("jvCmdX").onclick=close;
+$("jvCmdQ").oninput=e=>{const s=e.target.value.toLowerCase();bd.querySelectorAll(".cg").forEach(g=>{let n=0;g.querySelectorAll(".cb").forEach(b=>{const m=!s||b.textContent.toLowerCase().includes(s)||b.dataset.c.toLowerCase().includes(s);b.style.display=m?"":"none";if(m)n++});g.style.display=n?"":"none";g.previousSibling.style.display=n?"":"none"})};
+/* ---------- animations ---------- */
+const cv=mk("canvas","jvStage");document.body.prepend(cv);const x=cv.getContext("2d"),TAU=Math.PI*2;
+let W,H,dpr;const fit=()=>{dpr=Math.min(devicePixelRatio||1,1.25);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener("resize",fit);
+cv.onclick=()=>$("micBtn").click();
+const STY=["plasma","globe","orb"];let cur="plasma";try{cur=localStorage.getItem("nx_style")||"plasma"}catch{}if(!STY.includes(cur))cur="plasma";
+const apply=()=>{window.JV_STYLE=cur;cv.style.display=cur==="orb"?"none":"block";const o=document.getElementById("jvOrb");if(o)o.style.display=cur==="orb"?"block":"none";sty.title=cur.toUpperCase()};apply();
+sty.onclick=()=>{cur=STY[(STY.indexOf(cur)+1)%3];try{localStorage.setItem("nx_style",cur)}catch{}apply();addMessage("Animation: "+cur.toUpperCase(),"bot")};
+const cl=document.body.classList,mode=()=>cl.contains("ai-speaking")?"speak":cl.contains("ai-thinking")?"think":cl.contains("ai-listening")?"listen":"idle";
+const CF={idle:[.4,1,26],listen:[.75,1.4,14],think:[.95,3,44],speak:[1,1.7,24]};
+let e=.4,sp=1,hu=26,t=0,burst=0,last="idle",lt=performance.now(),fs=0,fc=0,slow=false;
+const ND=[];for(let i=0;i<70;i++)ND.push([Math.asin(Math.random()*2-1),Math.random()*TAU]);
+function plasma(cx,cy,R,v,m){
+  const n=slow?40:64,shr=m==="listen"?.88+.03*Math.sin(t*9):1;
+  for(let b=0;b<6;b++){
+    const h=hu+[0,10,-8,18,-14,6][b],base=R*(.55+b*.07)*shr*(1+.03*Math.sin(t*1.3+b)+burst*.12),ph=b*1.7,k1=2+b%3,k2=3+b%4,amp=.1+.05*b/6+v*1.2+(m==="think"?.1:0),dr=b%2?1:-1;
+    x.beginPath();
+    for(let i=0;i<=n;i++){const a=i/n*TAU,r=base*(1+amp*(Math.sin(k1*a+ph+t*(1+b*.25))*.55+Math.sin(k2*a-ph+t*(1.4+b*.3)*dr)*.45));i?x.lineTo(cx+Math.cos(a+t*.1*dr)*r,cy+Math.sin(a+t*.1*dr)*r):x.moveTo(cx+Math.cos(a+t*.1*dr)*r,cy+Math.sin(a+t*.1*dr)*r)}
+    x.closePath();
+    const g=x.createRadialGradient(cx,cy,base*.1,cx,cy,base*1.15);g.addColorStop(0,`hsla(${h},100%,62%,${.3+e*.15})`);g.addColorStop(.6,`hsla(${h},100%,50%,${.16+e*.1})`);g.addColorStop(1,`hsla(${h},100%,45%,0)`);
+    x.fillStyle=g;x.fill();x.strokeStyle=`hsla(${h},100%,70%,${.25+e*.25})`;x.lineWidth=1.4;x.stroke();
+  }
+  const rc=R*.28*(1+v),g=x.createRadialGradient(cx,cy,0,cx,cy,rc);g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(.4,`hsla(${hu},100%,62%,.5)`);g.addColorStop(1,`hsla(${hu},100%,50%,0)`);
+  x.fillStyle=g;x.beginPath();x.arc(cx,cy,rc,0,TAU);x.fill();
+  for(let i=0;i<(slow?14:32);i++){const a=i*2.4+t*(.3+i%5*.07),r=R*(.9+.35*Math.sin(t+i)+(i%7)*.05)*(1+burst*.3);x.fillStyle=`hsla(${hu+10},100%,75%,${.3+.4*Math.abs(Math.sin(t*2+i))})`;x.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.95,2,2)}
+  if(burst>.05){x.beginPath();x.arc(cx,cy,R*(.6+(1-burst)*.9),0,TAU);x.strokeStyle=`hsla(${hu},100%,65%,${burst*.6})`;x.lineWidth=2;x.stroke()}
+}
+function globe(cx,cy,R,v,m){
+  const yaw=t*.45,tl=.4+.1*Math.sin(t*.3),cs=Math.cos(yaw),sn=Math.sin(yaw),cT=Math.cos(tl),sT=Math.sin(tl),r0=R*.8*(m==="listen"?.9:1)*(1+burst*.1),seg=slow?28:48;
+  const P=(lat,lon,rr)=>{const c2=Math.cos(lat),X=c2*Math.cos(lon),Y=Math.sin(lat),Z=c2*Math.sin(lon),x1=X*cs+Z*sn,z1=-X*sn+Z*cs;return[cx+x1*rr,cy+(Y*cT-z1*sT)*rr,Y*sT+z1*cT]};
+  let g=x.createRadialGradient(cx,cy,0,cx,cy,r0*1.1);g.addColorStop(0,`hsla(${hu},100%,60%,${.25+e*.2})`);g.addColorStop(.7,`hsla(${hu},100%,45%,.06)`);g.addColorStop(1,"rgba(0,0,0,0)");
+  x.fillStyle=g;x.beginPath();x.arc(cx,cy,r0*1.1,0,TAU);x.fill();
+  const line=(lat0,lon0,dl,dn,rf,w,al)=>{let p=null;x.lineWidth=w;for(let j=0;j<=seg;j++){const lat=lat0+dl*j/seg,lon=lon0+dn*j/seg,q=P(lat,lon,r0*(1+rf(lat)));if(p){x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.strokeStyle=`hsla(${hu},100%,${55+q[2]*15}%,${al*(.15+.85*(q[2]+1)/2)})`;x.stroke()}p=q}};
+  const rf=(i)=>lat=>v*Math.sin(lat*5+t*10+i)*1.2;
+  for(let i=0;i<12;i++)line(-Math.PI/2,i/12*TAU,Math.PI,0,rf(i),1,.6);
+  for(let k=1;k<8;k++){const lat=-Math.PI/2+k/8*Math.PI;line(lat,0,0,TAU,()=>v*Math.sin(k+t*9)*.5,1,.45)}
+  const sl=Math.sin(t*(m==="think"?2.2:.9))*1.2;line(sl,0,0,TAU,()=>0,2.6,1);
+  for(let i=0;i<ND.length;i++){const q=P(ND[i][0],ND[i][1],r0*1.01),s=(1.2+1.6*Math.abs(Math.sin(t*2+i)))*(.6+.6*q[2]);x.fillStyle=`hsla(${hu+12},100%,75%,${.2+.8*(q[2]+1)/2})`;x.fillRect(q[0]-s/2,q[1]-s/2,s,s)}
+  x.setLineDash([5,9]);x.lineDashOffset=-t*30;x.beginPath();x.arc(cx,cy,R*1.05,0,TAU);x.strokeStyle=`hsla(${hu},100%,65%,.5)`;x.lineWidth=1.2;x.stroke();x.setLineDash([]);
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(cur==="orb"||document.hidden)return;
+  const pg=document.getElementById("jvPage"),lg=document.getElementById("jvLogin");
+  if((pg&&!pg.hidden)||(lg&&!lg.hidden)){lt=now;return}
+  fs+=now-lt;lt=now;if(++fc===45){if(fs/45>26)slow=true;fs=0;fc=0}
+  const m=mode(),c=CF[m];if(m!==last){burst=1;last=m}
+  e+=(c[0]-e)*.05;sp+=(c[1]-sp)*.04;hu+=(c[2]-hu)*.05;t+=.016*sp;burst*=.94;
+  const R=Math.min(W*.4,H*.25),v=m==="speak"?.12+.1*Math.abs(Math.sin(t*6.7)*Math.sin(t*2.3))+.04*Math.sin(t*13):0;
+  x.clearRect(0,0,W,H);x.globalCompositeOperation="lighter";
+  (cur==="plasma"?plasma:globe)(W/2,H*.31,R,v,m);
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;
 }
 requestAnimationFrame(frame);
 })();
