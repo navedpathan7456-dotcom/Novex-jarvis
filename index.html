@@ -1556,12 +1556,13 @@ window.askJarvis=async m=>{
 html,body{background:#000!important}
 #holoCanvas,.ambient-hud,aside.left,aside.right,.metrics,.core,.core-label,.core-readout{display:none!important}
 #jvOrb{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:none;cursor:pointer}
-.app{position:relative;z-index:1;background:none!important;filter:hue-rotate(205deg) saturate(1.15);pointer-events:none}
+.app{position:relative;z-index:1;background:none!important;pointer-events:none}
+header,.core-section,.chat-panel{filter:hue-rotate(205deg) saturate(1.15)}
 .layout,.center{display:block!important;padding:0!important;background:none!important;pointer-events:none}
 header{pointer-events:auto;background:transparent!important;border:0!important}
 .core-section{position:fixed!important;left:0;right:0;top:calc(58px + env(safe-area-inset-top,0px));text-align:center;pointer-events:none;background:none!important;border:0!important;height:auto!important;min-height:0!important}
 #status{display:inline-block;font:600 11px monospace;letter-spacing:5px;padding:5px 14px;border:1px solid rgba(0,239,255,.35);border-radius:20px;background:rgba(0,0,0,.45)}
-.chat-panel{position:fixed!important;left:50%;bottom:66px;transform:translateX(-50%);width:min(720px,94vw);max-height:48vh;pointer-events:auto;background:rgba(0,0,0,.42)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(0,239,255,.25)!important;border-radius:22px!important;clip-path:none!important;padding:10px!important;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6)}
+.chat-panel{position:fixed!important;left:50%;bottom:66px;transform:translateX(-50%);width:min(720px,94vw);max-height:48vh;pointer-events:auto;background:rgba(0,0,0,.42)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(0,239,255,.25)!important;border-radius:22px!important;clip-path:none!important;padding:10px!important;overflow-y:auto;box-shadow:0 0 40px rgba(0,0,0,.6)}
 .chat-panel .panel-title{display:none!important}
 .chat-panel .chat{max-height:22vh;overflow:auto}
 .chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px}
@@ -1569,16 +1570,22 @@ header{pointer-events:auto;background:transparent!important;border:0!important}
 #jvNav,#jvPage,#jvLogin{filter:hue-rotate(205deg) saturate(1.15)}
 #jvNav{background:rgba(0,0,0,.8)!important}
 #jvHoloWrap canvas{filter:hue-rotate(-205deg)}
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body{perspective:none!important}
+.app,.layout,.center{perspective:none!important;transform-style:flat!important;transform:none!important;animation:none!important;opacity:1!important}
+.app:before,.app:after{display:none!important}
+.chat-panel{z-index:5}.core-section{z-index:4}
 </style>
 <script>
 /* 3D PARTICLE ORB v2: differential rotation, vortex when thinking, radial pulses when speaking, bloom */
 (()=>{
 const cv=document.createElement("canvas");cv.id="jvOrb";document.body.prepend(cv);
+for(const s of [".chat-panel",".core-section"]){const el=document.querySelector(s);if(el)document.body.appendChild(el)}
 const x=cv.getContext("2d"),bc=document.createElement("canvas"),bx=bc.getContext("2d"),TAU=Math.PI*2,cl=document.body.classList;
 let W=0,H=0,dpr=1;
-const fit=()=>{dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);bc.width=Math.ceil(W/6);bc.height=Math.ceil(H/6)};
+const fit=()=>{dpr=Math.min(devicePixelRatio||1,innerWidth<700?1:1.5);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);bc.width=Math.ceil(W/6);bc.height=Math.ceil(H/6)};
 fit();addEventListener("resize",fit);
-const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,N=innerWidth<700?1500:2600;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,N=innerWidth<700?1000:1800;
 const P=[],SP=[];
 for(let i=0;i<N;i++){const u=Math.random()*2-1,a=Math.random()*TAU,s=Math.sqrt(1-u*u),q=Math.random();
   P.push({x:Math.cos(a)*s,y:u,z:Math.sin(a)*s,r:q<.62?.8+Math.random()*.16:q<.9?.2+Math.random()*.55:1.05+Math.random()*.5,ph:Math.random()*TAU,w:.3+Math.random()*.7,sz:.5+Math.random()*1.5})}
@@ -1586,14 +1593,16 @@ for(let i=0;i<54;i++){const u=Math.random()*2-1,a=Math.random()*TAU,s=Math.sqrt(
 const RING=[{r:.95,tx:1.1,tz:.3,sp:.5,st:0,ln:4.2,w:4},{r:1.08,tx:.5,tz:-.8,sp:-.35,st:1,ln:5.6,w:1.2},{r:.88,tx:1.4,tz:1.2,sp:.7,st:2,ln:2.6,w:2.5}];
 const CFG={idle:{e:.4,s:1,h:24,l:56},listen:{e:.75,s:1.4,h:17,l:64},think:{e:.95,s:3.2,h:40,l:68},speak:{e:1,s:1.8,h:27,l:60}};
 const mode=()=>cl.contains("ai-speaking")?"speak":cl.contains("ai-thinking")?"think":cl.contains("ai-listening")?"listen":"idle";
-let e=.4,spin=1,hue=24,lig=56,t=0,ang=0,burst=0,last="idle",waves=[],lw=0,dY=0,dX=0,drag=null,moved=0,act=N,fs=0,fc=0,lt=performance.now();
+let e=.4,spin=1,hue=24,lig=56,t=0,ang=0,burst=0,last="idle",waves=[],lw=0,dY=0,dX=0,drag=null,moved=0,act=N,bloom=true,fs=0,fc=0,lt=performance.now();
 cv.onpointerdown=ev=>{drag={x:ev.clientX,y:ev.clientY,a:dY,b:dX};moved=0;cv.setPointerCapture(ev.pointerId)};
 cv.onpointermove=ev=>{if(!drag)return;moved=Math.max(moved,Math.abs(ev.clientX-drag.x)+Math.abs(ev.clientY-drag.y));dY=drag.a+(ev.clientX-drag.x)*.006;dX=drag.b+(ev.clientY-drag.y)*.004};
 cv.onpointerup=()=>{if(drag&&moved<8)$("micBtn").click();drag=null};
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden)return;
-  fs+=now-lt;lt=now;if(++fc===90){if(fs/90>28&&act>800)act=Math.round(act*.7);fs=0;fc=0}
+  const pg=document.getElementById("jvPage"),lgn=document.getElementById("jvLogin");
+  if((pg&&!pg.hidden)||(lgn&&!lgn.hidden)){lt=now;return}
+  fs+=now-lt;lt=now;if(++fc===45){if(fs/45>24){if(act>700)act=Math.round(act*.75);else bloom=false}fs=0;fc=0}
   const m=mode(),c=CFG[m];
   if(m!==last){burst=1;waves.push(0);last=m}
   e+=(c.e-e)*.05;spin+=(c.s*(reduce?.25:1)-spin)*.04;hue+=(c.h-hue)*.05;lig+=(c.l-lig)*.05;t+=.016*spin;ang+=.006*spin;burst*=.94;
@@ -1639,8 +1648,8 @@ function frame(now){
   rg=R*.13*(1+sp);g=x.createRadialGradient(cx,cy,0,cx,cy,rg);g.addColorStop(0,"#fff");g.addColorStop(1,`hsla(${hue},100%,60%,0)`);
   x.globalAlpha=1;x.fillStyle=g;x.beginPath();x.arc(cx,cy,rg,0,TAU);x.fill();
   /* bloom */
-  bx.clearRect(0,0,bc.width,bc.height);bx.drawImage(cv,0,0,bc.width,bc.height);
-  x.setTransform(1,0,0,1,0,0);x.globalAlpha=.85;x.drawImage(bc,0,0,cv.width,cv.height);
+  if(bloom){bx.clearRect(0,0,bc.width,bc.height);bx.drawImage(cv,0,0,bc.width,bc.height);
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=.85;x.drawImage(bc,0,0,cv.width,cv.height)}
   x.globalAlpha=1;x.globalCompositeOperation="source-over";
 }
 requestAnimationFrame(frame);
