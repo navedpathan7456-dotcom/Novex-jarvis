@@ -1725,7 +1725,7 @@ const CMDS=[
 ["GOOGLE (after Connect)","Calendar today|calendar me aaj kya hai","Unread emails|mere unread emails batao","Add event…|calendar me event daal do |1","Draft email…|mail likho |1"],
 ["CALLS · MESSAGES","Call…|call |1","SMS…|sms |1","WhatsApp message…|whatsapp |1"],
 ["PHONE CONTROL (APK)","Flashlight on|flashlight on","Flashlight off|flashlight off","Volume up|volume up","Volume down|volume down","Volume 50|volume 50","Mute|mute","Brightness up|brightness up","Brightness down|brightness down","Do not disturb on|do not disturb on","Do not disturb off|do not disturb off","Wi-Fi panel|turn on wifi","Bluetooth|turn on bluetooth","Open app…|open |1","Go home|go home","Go back|go back","Recent apps|recent apps","Notifications|open notifications","Quick settings|quick settings","Screenshot|screenshot","Lock phone|lock phone","Scroll down|scroll down","Scroll up|scroll up","Tap…|tap |1","Type…|type |1","Read my screen|read my screen","Set alarm…|set alarm 7:30 am|1","Open camera|open camera","Vibrate|vibrate"],
-["SYSTEM","Open hologram studio|hologram","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep"],
+["SYSTEM","Open hologram studio|hologram","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep","Control check|control check","Stop video|close video","Background mode on|background mode on","Background mode off|background mode off"],
 ["SETUP","Change voice|@VOICE","Voice speed|@SPEED","Connect Google|@CONNECT","Enable phone control|@CONTROL","Install app|@INSTALL","Logout|@LOGOUT"]
 ];
 const bd=$("jvCmdBd");
@@ -1797,5 +1797,75 @@ requestAnimationFrame(frame);
 })();
 </script>
 
+<script>
+/* YOUTUBE: real playback (in-app player, or the YouTube app inside the APK) + CONTROL CHECK */
+(()=>{
+const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/");
+const NP=()=>window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
+const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const st=document.createElement("style");
+st.textContent="#jvPlayer{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(560px,94vw);z-index:8;background:#000;border:1px solid rgba(255,138,31,.6);border-radius:14px;overflow:hidden;box-shadow:0 0 30px rgba(0,0,0,.8)}#jvPlayer iframe{display:block;width:100%;aspect-ratio:16/9;border:0}#jvPlayer .bar{display:flex;gap:6px;align-items:center;padding:6px 8px;color:#ffcf99;font:11px monospace}#jvPlayer .bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jvPlayer button{border:1px solid rgba(255,138,31,.5);background:none;color:#ffb066;border-radius:10px;padding:5px 9px}";
+document.head.appendChild(st);
+let pl=null;
+const ctl=fn=>{if(pl)pl.querySelector("iframe").contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args:[]}),"*")};
+const closeP=()=>{if(pl){pl.remove();pl=null}};
+function showP(id,title){
+  closeP();pl=document.createElement("div");pl.id="jvPlayer";
+  pl.innerHTML='<iframe allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen src="https://www.youtube.com/embed/'+id+'?autoplay=1&playsinline=1&enablejsapi=1&rel=0"></iframe><div class="bar"><span></span><button data-a="p">⏸</button><button data-a="r">▶</button><a style="color:#ffb066" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+id+'">↗</a><button data-a="x">✕</button></div>';
+  pl.querySelector("span").textContent=title||"YouTube";
+  pl.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==="p")ctl("pauseVideo");if(a==="r")ctl("playVideo");if(a==="x")closeP()};
+  document.body.appendChild(pl);
+}
+async function playYT(q){
+  addMessage("Searching YouTube for "+q+"…","bot");
+  try{
+    const r=await fetch(EP()+"yt",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:JSON.stringify({q})});
+    if(r.status===401){jvLogout(true);return}
+    const d=await r.json();if(!d.id)throw 0;
+    const n=NP(),title=d.title||q;
+    if(n&&!/^ERROR/.test(String(n.run("open_url","https://www.youtube.com/watch?v="+d.id)))){say("Playing "+title+" on YouTube.");return}
+    showP(d.id,title);say("Playing "+title+".");
+  }catch{
+    const u="https://www.youtube.com/results?search_query="+encodeURIComponent(q),n=NP();
+    if(n)n.run("open_url",u);else window.open(u,"_blank");
+    say("I could not pick a video automatically, so I opened the YouTube search results.");
+  }
+}
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m).trim();let r;
+  if(/^(pause (the )?video|video (pause|roko)|video rok do)$/i.test(raw)){ctl("pauseVideo");return}
+  if(/^(resume (the )?video|play (the )?video|video chalao)$/i.test(raw)){ctl("playVideo");return}
+  if(/^(stop|close|hide) (the )?(video|player)|^video band( karo)?$/i.test(raw)){closeP();return}
+  if(/^(control|phone) (check|status|test)$|^debug phone$/i.test(raw)){
+    const n=NP();
+    say(!n?"You are in a browser or the installed web app. Phone control such as flashlight, volume, apps, screenshot and tapping works only inside the NOVEX Jarvis Android APK. Install the APK, then say control check again.":n.accessibilityOn()?"Android app detected and accessibility control is on. Everything is ready.":"Android app detected, but accessibility control is off. Open Settings, then Accessibility, and turn on NOVEX Jarvis. Home, back, tap and screenshot need it.");
+    return;
+  }
+  if(((r=raw.match(/^(?:play|youtube pe|youtube par|youtube me)\s+(.+?)(?:\s+(?:on|in|par|pe|me) youtube)?$/i))||(r=raw.match(/^(.+?)\s+(?:chalao|bajao|laga do|lagao|play karo)$/i)))&&!/^(music|song|songs|video|the music)$/i.test(r[1].trim())){await playYT(r[1].trim());return}
+  return prev(m);
+};
+})();
+</script>
+<script>
+/* BACKGROUND MODE (Android APK): "background mode on" -> Jarvis keeps listening for "Jarvis ..." while the app is minimised */
+(()=>{
+const NP=()=>window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
+const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+if(NP()){const sync=()=>{try{const t=localStorage.getItem("nx_token");if(t)NP().saveSession(t)}catch{}};sync();setInterval(sync,60000)}
+const ON=/^(?:start|turn on|enable|activate)\s+(?:the\s+)?background(?:\s+mode)?$|^background(?:\s+mode)?\s+(?:on|start|chalu)$/i;
+const OFF=/^(?:stop|turn off|disable)\s+(?:the\s+)?background(?:\s+mode)?$|^background(?:\s+mode)?\s+(?:off|stop|band)$/i;
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m).trim(),on=ON.test(raw),off=OFF.test(raw);
+  if(on||off){
+    const n=NP();
+    if(!n){say("Background mode works only inside the NOVEX Jarvis Android app (APK).");return}
+    say(String(on?n.startBackground():n.stopBackground()).replace(/^(OK|ERROR): ?/,""));return;
+  }
+  return prev(m);
+};
+})();
+</script>
 </body>
 </html>
