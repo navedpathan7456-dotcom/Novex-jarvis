@@ -72,6 +72,18 @@ class MainActivity : Activity() {
         web.loadUrl(HOME)
     }
 
+    override fun onResume() {
+        super.onResume()
+        BackgroundService.appForeground = true
+        BackgroundService.inst?.pause()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        BackgroundService.appForeground = false
+        BackgroundService.inst?.resumeFromActivity()
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         if (req == 9) {

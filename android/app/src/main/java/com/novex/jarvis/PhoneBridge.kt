@@ -27,7 +27,7 @@ import android.webkit.WebView
 import org.json.JSONObject
 
 /** JavaScript bridge. Only callable by pages from HOME (see MainActivity). */
-class PhoneBridge(private val ctx: Context, private val web: WebView) {
+class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     companion object {
         /** false = Jarvis only opens the dialer / SMS composer and YOU tap send (safer). true = calls and sends directly. */
         const val AUTO_SEND = false
@@ -37,7 +37,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView) {
     private val main = Handler(Looper.getMainLooper())
     private val acc get() = JarvisAccessibilityService.inst
 
-    private fun js(code: String) { main.post { web.evaluateJavascript(code, null) } }
+    private fun js(code: String) { main.post { web?.evaluateJavascript(code, null) } }
     private fun launch(i: Intent) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i) }
     private fun needAcc() = "ERROR: Turn on the NOVEX Jarvis accessibility service first (tap ENABLE CONTROL)."
 
@@ -49,6 +49,33 @@ class PhoneBridge(private val ctx: Context, private val web: WebView) {
     fun run(action: String, arg: String): String {
         if (!trusted) return "ERROR: untrusted page"
         return try { exec(action, arg) } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    @JavascriptInterface
+    fun saveSession(token: String) {
+        if (trusted) ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putString("token", token).apply()
+    }
+
+    @JavascriptInterface fun backgroundOn(): Boolean = trusted && BackgroundService.inst != null
+
+    @JavascriptInterface
+    fun startBackground(): String {
+        if (!trusted) return "ERROR: untrusted page"
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            return "ERROR: Allow the microphone permission for NOVEX Jarvis first."
+        if (!Settings.canDrawOverlays(ctx)) {
+            launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
+            return "ERROR: Allow Display over other apps for NOVEX Jarvis, then say background mode on again."
+        }
+        ctx.startForegroundService(Intent(ctx, BackgroundService::class.java))
+        return "OK: Background mode is on. Minimise the app and say Jarvis, then your command."
+    }
+
+    @JavascriptInterface
+    fun stopBackground(): String {
+        if (!trusted) return "ERROR: untrusted page"
+        ctx.stopService(Intent(ctx, BackgroundService::class.java))
+        return "OK: Background mode is off."
     }
 
     @JavascriptInterface
@@ -87,7 +114,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView) {
         return "OK: $ok"
     }
 
-    private fun exec(a: String, arg: String): String {
+    fun exec(a: String, arg: String): String {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         when (a) {
             "torch_on", "torch_off" -> {
@@ -144,6 +171,14 @@ class PhoneBridge(private val ctx: Context, private val web: WebView) {
                 val li = pm.getLaunchIntentForPackage(best.activityInfo.packageName) ?: return "ERROR: cannot open that app"
                 launch(li)
                 return "OK: Opening " + best.loadLabel(pm)
+            }
+            "open_url" -> {
+                val u = Uri.parse(arg)
+                val sc = u.scheme?.lowercase() ?: ""
+                val allowed = setOf("http", "https", "geo", "tel", "mailto", "smsto", "market", "vnd.youtube", "whatsapp", "spotify", "tg", "instagram")
+                if (sc !in allowed) return "ERROR: link type not allowed"
+                launch(Intent(Intent.ACTION_VIEW, u))
+                return "OK: Opened"
             }
             "call" -> {
                 val n = arg.replace(Regex("[^\\d+]"), "")
