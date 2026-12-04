@@ -66,7 +66,7 @@ class BackgroundService : Service() {
         pb.trusted = true
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("en", "IN")
+                tts?.setLanguage(Locale("en", "IN"))
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) { main.post { speaking = false; listenSoon(300) } }
