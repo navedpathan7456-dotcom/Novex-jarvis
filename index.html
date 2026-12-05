@@ -418,7 +418,7 @@ body.ai-listening .core{box-shadow:0 0 45px #00efff99,0 0 130px #168bff66,inset 
 <meta name="apple-mobile-web-app-title" content="JARVIS">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-</head>
+<style>#jvHoloWrap{height:min(82vh,780px)!important;border:0!important;border-radius:0!important}</style></head>
 
 <body>
 <canvas id="holoCanvas" aria-hidden="true"></canvas>
@@ -1286,11 +1286,9 @@ const chip=t=>[...document.querySelectorAll(".chip")].find(b=>b.textContent===t)
 const say=cmd=>{show("home");addMessage(cmd,"user");askJarvis(cmd)};
 
 /* ---------- pages ---------- */
-const holo=mkp(`<h2 class="jv-h">Hologram Studio</h2><p class="jv-s">Upload, drop or paste any image to turn it into a live hologram</p>
-<div id="jvHoloWrap"><canvas></canvas></div>
-<div class="jv-row"><button class="chip" data-a="up">UPLOAD IMAGE</button><button class="chip" data-a="cam">CAMERA</button><button class="chip on" data-m="points">POINTS</button><button class="chip" data-m="lines">LINES</button><button class="chip on" data-t="cyan">CYAN</button><button class="chip" data-t="gold">GOLD</button><button class="chip" data-t="orig">ORIGINAL</button><button class="chip on" data-a="bg">BG REMOVE</button><button class="chip on" data-a="auto">AUTO ROTATE</button><button class="chip" data-a="save">SAVE PNG</button></div>
+const holo=mkp(`<div id="jvHoloWrap"><canvas></canvas></div><div hidden><div class="jv-row"><button class="chip" data-a="up">UPLOAD IMAGE</button><button class="chip" data-a="cam">CAMERA</button><button class="chip on" data-m="points">POINTS</button><button class="chip" data-m="lines">LINES</button><button class="chip on" data-t="cyan">CYAN</button><button class="chip" data-t="gold">GOLD</button><button class="chip" data-t="orig">ORIGINAL</button><button class="chip on" data-a="bg">BG REMOVE</button><button class="chip on" data-a="auto">AUTO ROTATE</button><button class="chip" data-a="save">SAVE PNG</button></div>
 <p class="jv-s" id="jvHoloInfo">Drag on the hologram to rotate it.</p>
-<input type="file" accept="image/*" hidden id="jvF1"><input type="file" accept="image/*" capture="environment" hidden id="jvF2">`);
+<input type="file" accept="image/*" hidden id="jvF1"><input type="file" accept="image/*" capture="environment" hidden id="jvF2"></div>`);
 const SITES=[["YouTube","https://www.youtube.com"],["Google","https://www.google.com"],["Gmail","https://mail.google.com"],["WhatsApp","https://web.whatsapp.com"],["Maps","https://maps.google.com"],["Instagram","https://www.instagram.com"],["GitHub","https://github.com"],["ChatGPT","https://chatgpt.com"],["Spotify","https://open.spotify.com"],["Amazon","https://www.amazon.in"],["Calendar","https://calendar.google.com"],["News","https://news.google.com"]];
 const CMDS=[["Briefing","morning briefing"],["Weather","weather"],["Time","what time is it"],["Help","help"]];
 const tools=mkp(`<h2 class="jv-h">Explore</h2><p class="jv-s">Quick launch your favourite apps</p><div class="jv-grid">${SITES.map(s=>`<a class="jv-tile" target="_blank" rel="noopener" href="${s[1]}">${s[0]}</a>`).join("")}</div>
@@ -1375,12 +1373,12 @@ mem.onclick=e=>{
 
 /* ---------- hologram engine ---------- */
 const hc=holo.querySelector("canvas"),x=hc.getContext("2d"),wrap=document.getElementById("jvHoloWrap"),info=document.getElementById("jvHoloInfo");
-let pts=[],rows=[],iw=1,ih=1,img=null,mode="points",tint="cyan",bgRem=true,auto=true,dY=0,drag=null,dpr=1;
+let model=null,dP=0,zm=1,pts=[],rows=[],iw=1,ih=1,img=null,mode="points",tint="cyan",bgRem=true,auto=true,dY=0,drag=null,dpr=1;
 const RGB={cyan:"0,230,255",gold:"255,170,50",orig:"0,230,255"};
 function fit(){dpr=Math.min(devicePixelRatio||1,2);hc.width=hc.clientWidth*dpr;hc.height=hc.clientHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener("resize",()=>{if(!pg.hidden)fit()});
 function build(){
-  if(!img)return;
+  if(!img)return;model=null;
   const k=Math.min(1,140/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(8,Math.round(img.naturalWidth*k)),h=Math.max(8,Math.round(img.naturalHeight*k));
   const o=document.createElement("canvas");o.width=w;o.height=h;const c=o.getContext("2d",{willReadFrequently:true});c.drawImage(img,0,0,w,h);
   const d=c.getImageData(0,0,w,h).data,at=(i,j)=>(j*w+i)*4,cn=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)],bg=[0,1,2].map(q=>cn.reduce((s,a)=>s+d[a+q],0)/4);
@@ -1408,12 +1406,191 @@ holo.onclick=e=>{
   if(d.a==="auto"){auto=!auto;b.classList.toggle("on",auto)}
   if(d.a==="save")hc.toBlob(bl=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="jarvis-hologram.png";a.click()});
 };
-wrap.onpointerdown=e=>{drag={x:e.clientX,y:dY};auto=false;holo.querySelector('[data-a="auto"]').classList.remove("on");wrap.setPointerCapture(e.pointerId)};
-wrap.onpointermove=e=>{if(drag)dY=drag.y+(e.clientX-drag.x)*.01};
-wrap.onpointerup=()=>{drag=null};
+const ptr=new Map();let lastTap=0,tapT=0;
+wrap.onpointerdown=e=>{wrap.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:Date.now(),mv:0});lastInt=Date.now();tourId++};
+wrap.onpointermove=e=>{const p=ptr.get(e.pointerId);if(!p)return;lastInt=Date.now();
+  if(ptr.size===2){const o=[...ptr.entries()].find(k=>k[0]!==e.pointerId)[1],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);if(d0>10)zm=cl(zm*d1/d0,.4,2.2);p.mv=9}
+  else{dY+=(e.clientX-p.x)*.01;dP+=(e.clientY-p.y)*.006;if(Math.abs(e.clientX-p.sx)+Math.abs(e.clientY-p.sy)>8)p.mv=1}
+  p.x=e.clientX;p.y=e.clientY};
+wrap.onpointerup=wrap.onpointercancel=e=>{const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(!p||p.mv||ptr.size||Date.now()-p.t>400||!model)return;
+  const now=Date.now();if(now-lastTap<350){clearTimeout(tapT);lastTap=0;model.exT=model.exT?0:1;if(!model.exT)sel=-1;return}
+  lastTap=now;const r=hc.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  tapT=setTimeout(()=>{const i=hitPart(px,py);if(i>=0){sel=i;speak(model.P[i].n+". "+model.P[i].d)}else if(sel>=0)sel=-1;else holoMic()},300)};
+wrap.onwheel=e=>{e.preventDefault();zm=cl(zm*(e.deltaY<0?1.08:.93),.4,2.2)};
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f&&/^image\//.test(f.type)){e.preventDefault();show("holo");load(f)}});
 addEventListener("paste",e=>{const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type.startsWith("image/"));if(it){show("holo");load(it.getAsFile())}});
+
+
+/* ---------- 3D MODEL ENGINE: voice -> 3D hologram ---------- */
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+function lathe(pr,sg){const v=[],e=[];pr.forEach((q,i)=>{for(let k=0;k<sg;k++){const a=k/sg*TAU,n=i*sg+k;v.push([q[0]*Math.cos(a),q[1],q[0]*Math.sin(a)]);e.push([n,i*sg+(k+1)%sg]);if(i)e.push([n,n-sg])}});return{v,e}}
+function torus(R,r){const v=[],e=[],A=18,B=8;for(let i=0;i<A;i++)for(let j=0;j<B;j++){const a=i/A*TAU,b=j/B*TAU,n=i*B+j;v.push([(R+r*Math.cos(b))*Math.cos(a),r*Math.sin(b),(R+r*Math.cos(b))*Math.sin(a)]);e.push([n,i*B+(j+1)%B]);e.push([n,((i+1)%A)*B+j])}return{v,e}}
+function extr(poly,dp,infl){const v=[],e=[],L=5,m=poly.length;for(let l=0;l<L;l++){const z=(l/(L-1)-.5)*dp,k=infl?Math.sqrt(Math.max(.04,1-Math.pow(2*z/dp,2)*.9)):1;poly.forEach((q,i)=>{const n=l*m+i;v.push([q[0]*k,q[1]*k,z]);e.push([n,l*m+(i+1)%m]);if(l)e.push([n,n-m])})}return{v,e}}
+const SPH=[...Array(9)].map((_,i)=>[Math.sin(i/8*Math.PI),-Math.cos(i/8*Math.PI)]);
+const GEO={
+ box:()=>lathe([[0,-.5],[.7071,-.5],[.7071,.5],[0,.5]],4),
+ sphere:()=>lathe(SPH,14),
+ cyl:()=>lathe([[0,-.5],[.5,-.5],[.5,.5],[0,.5]],14),
+ cone:()=>lathe([[0,-.5],[.5,-.5],[0,.5]],14),
+ torus:()=>torus(.42,.08)
+};
+/* part helpers: [geo,pos,scale,rot,color] */
+const Bx=(w,h,d,x,y,z,c,r)=>["box",[x,y,z],[w,h,d],r||[0,0,0],c];
+const Cy=(w,h,d,x,y,z,c,r)=>["cyl",[x,y,z],[w,h,d],r||[0,0,0],c];
+const Co=(w,h,d,x,y,z,c,r)=>["cone",[x,y,z],[w,h,d],r||[0,0,0],c];
+const Sp=(w,h,d,x,y,z,c)=>["sphere",[x,y,z],[w,h,d],[0,0,0],c];
+const To=(w,h,d,x,y,z,c,r)=>["torus",[x,y,z],[w,h,d],r||[0,0,0],c];
+const Ex=(poly,dp,x,y,z,c,infl,r)=>["ext",[x,y,z],[1,1,1],r||[0,0,0],c,poly,dp,infl];
+const Lt=(pr,sg,x,y,z,c,sc)=>["lat",[x,y,z],sc||[1,1,1],[0,0,0],c,pr,sg];
+const Pl=(pts,x,y,z,c)=>["pol",[x,y,z],[1,1,1],[0,0,0],c,pts];
+const heartPoly=()=>[...Array(30)].map((_,i)=>{const t=i/30*TAU;return[16*Math.pow(Math.sin(t),3),13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)]});
+const starPoly=()=>[...Array(10)].map((_,i)=>{const a=i/10*TAU+Math.PI/2,r=i%2?.45:1;return[r*Math.cos(a),r*Math.sin(a)]});
+const wheel=(x,y,z)=>To(.9,.9,.5,x,y,z,"#9fe",[Math.PI/2,0,0]);
+const RING=(R,c,rot)=>To(R,R,R,0,0,0,c,rot||[1.5708,0,0]);
+const LIB=[
+ [/reactor|रिएक्टर|रिऐक्टर|arc|आर्क|iron ?man|आयरन/,()=>{const o=[Cy(2.7,.22,2.7,0,0,-.05,"#1b5cff",[1.5708,0,0]),RING(2.4,"#00e5ff"),RING(1.75,"#168bff"),RING(1.15,"#ffffff"),Ex([[0,.62],[.54,-.31],[-.54,-.31]],.06,0,0,.1,"#7df",0),Sp(.5,.5,.5,0,0,.1,"#bff"),Sp(.28,.28,.28,0,0,.2,"#fff")];for(let i=0;i<10;i++){const a=i/10*TAU;o.push(Bx(.4,.2,.16,.74*Math.cos(a),.74*Math.sin(a),.05,"#ffa14a",[0,0,a]),Bx(.14,.14,.14,1.45*Math.cos(a+.3),1.45*Math.sin(a+.3),0,"#ff4bd8"))}return o},{sway:1,pitch:.22}],
+ [/solar|galaxy|सौर|सौरमंडल|ब्रह्मांड|brahmand|sun/,()=>{const o=[Sp(.9,.9,.9,0,0,0,"#ffb020")];[[.9,"#6cf",.5],[1.3,"#ff6ea8",2],[1.8,"#4bff9a",3.6],[2.4,"#ffd24a",5],[3,"#b58cff",1.2]].forEach(q=>{o.push(To(q[0]*2.4,q[0]*2.4,q[0]*2.4,0,0,0,q[1],[0,0,0]),Sp(.2+q[0]*.07,.2+q[0]*.07,.2+q[0]*.07,q[0]*Math.cos(q[2]),0,q[0]*Math.sin(q[2]),q[1]))});return o},{pitch:.5}],
+ [/diamond|gem|हीरा|हीरे|heera/,()=>[Lt([[0,-1.1],[1,0],[.65,.5],[0,.5]],8,0,0,0,"#7df"),Lt([[.65,.5],[.5,.62],[0,.62]],8,0,0,0,"#ff6ea8")]],
+ [/heart|दिल|dil\b|दिल/,()=>[Ex(heartPoly(),12,0,0,0,"#ff4b6e",1)]],
+ [/star|तारा|सितारा|sitara/,()=>[Ex(starPoly(),.5,0,0,0,"#ffd24a",1)]],
+ [/cube|box|dice|डिब्बा|डिब्बे|घन/,()=>[Bx(1,1,1,0,0,0,"#6cf")]],
+ [/sphere|ball|गोला|गेंद|gola/,()=>[Sp(1,1,1,0,0,0,"#6cf")]],
+ [/pyramid|पिरामिड/,()=>[Co(1.4,1,1.4,0,0,0,"#ffc86b",[0,.785,0])].map(p=>(p[0]="pyr",p))],
+ [/taj|ताज/,()=>{const m=(x,z)=>[Cy(.07,1.5,.07,x,.95,z,"#fff"),Sp(.1,.14,.1,x,1.75,z,"#fff")];return[Bx(3.2,.15,3.2,0,-.1,0,"#ddd"),Bx(1.6,.9,1.6,0,.42,0,"#fff"),Lt([[0,0],[.5,.05],[.62,.3],[.5,.6],[.25,.85],[.1,1],[0,1.2]],14,0,.87,0,"#fff"),Sp(.08,.2,.08,0,2.15,0,"#ffd24a"),Sp(.3,.3,.3,.65,.95,.65,"#fff"),Sp(.3,.3,.3,-.65,.95,.65,"#fff"),Sp(.3,.3,.3,.65,.95,-.65,"#fff"),Sp(.3,.3,.3,-.65,.95,-.65,"#fff"),...m(1.45,1.45),...m(-1.45,1.45),...m(1.45,-1.45),...m(-1.45,-1.45)]}],
+ [/eiffel|tower|टावर|मीनार/,()=>[Lt([[.9,0],[.7,.4],[.4,1.2],[.25,2.2],[.18,3],[.1,3.6],[0,4.2]],4,0,0,0,"#ffb066"),Bx(1.2,.08,1.2,0,.9,0,"#ffb066",[0,.785,0]),Bx(.6,.08,.6,0,2,0,"#ffb066",[0,.785,0])]],
+ [/house|home|घर|मकान|ghar|makan/,()=>[Bx(2,1.2,1.6,0,0,0,"#e8d6b0"),Co(2,1,2,0,1.1,0,"#d9534f",[0,.785,0]),Bx(.4,.7,.05,0,-.25,.82,"#7a4a21"),Bx(.35,.35,.05,.6,.1,.82,"#6cf"),Bx(.35,.35,.05,-.6,.1,.82,"#6cf"),Bx(.25,.6,.25,.6,1.2,-.2,"#a55")]],
+ [/car|कार|गाड़ी|गाडी|gaadi|gadi|auto|jeep/,()=>[Ex([[-2.2,.3],[-2.2,.95],[-1.5,1.05],[-.8,1.75],[.8,1.75],[1.5,1.05],[2.2,.95],[2.2,.3]],1.6,0,0,0,"#e33"),wheel(-1.3,.35,.85),wheel(1.3,.35,.85),wheel(-1.3,.35,-.85),wheel(1.3,.35,-.85),Sp(.15,.15,.15,2.2,.7,.5,"#ffe"),Sp(.15,.15,.15,2.2,.7,-.5,"#ffe")]],
+ [/tree|पेड़|पेड|ped\b|ped |plant|पौधा/,()=>[Cy(.3,1.2,.3,0,-.6,0,"#8a5a2b"),Co(1.6,1,1.6,0,.3,0,"#2fbf5a"),Co(1.3,.9,1.3,0,.9,0,"#2fbf5a"),Co(.9,.8,.9,0,1.45,0,"#2fbf5a")]],
+ [/rocket|रॉकेट|रोकेट|missile|मिसाइल/,()=>{return[Lt([[0,-1.5],[.45,-1.5],[.45,.6],[.3,1.3],[0,1.9]],14,0,0,0,"#eee"),Sp(.28,.28,.12,0,.5,.42,"#6cf"),Co(.35,.7,.35,0,-1.8,0,"#ff9a2e",[Math.PI,0,0]),...[0,1.57,3.14,4.71].map(a=>Ex([[.45,-1.4],[1.0,-1.9],[.45,-.7]],.05,0,0,0,"#e33",0,[0,a,0]))]}],
+ [/sword|तलवार|talwar|blade/,()=>[Ex([[-.1,0],[.1,0],[.07,2.4],[0,2.7],[-.07,2.4]],.04,0,0,0,"#cfe",0),Bx(.7,.08,.12,0,0,0,"#ffd24a"),Cy(.07,.5,.07,0,-.3,0,"#8a5a2b"),Sp(.14,.14,.14,0,-.6,0,"#ffd24a")]],
+ [/earth|globe|world|planet|धरती|पृथ्वी|दुनिया|ग्लोब|duniya|dharti/,()=>[Sp(2,2,2,0,0,0,"#2f8cff"),To(2.6,2.6,2.6,0,0,0,"#ffd24a",[.4,0,0]),Sp(.3,.3,.3,1.4,.7,0,"#ddd")]],
+ [/dna|डीएनए|helix/,()=>{const p=[];for(let i=0;i<=24;i++){const a=i*.5,y=i*.12-1.4;p.push(Sp(.12,.12,.12,Math.cos(a),y,Math.sin(a),"#6cf"),Sp(.12,.12,.12,-Math.cos(a),y,-Math.sin(a),"#f6c"));if(i%2==0)p.push(Pl([[Math.cos(a),0,Math.sin(a)],[-Math.cos(a),0,-Math.sin(a)]],0,y,0,"#fff"))}return p}],
+ [/atom|परमाणु|एटम/,()=>[Sp(.4,.4,.4,0,0,0,"#f55"),To(2,2,2,0,0,0,"#6cf",[0,0,0]),To(2,2,2,0,0,0,"#6cf",[1.05,0,0]),To(2,2,2,0,0,0,"#6cf",[-1.05,0,0]),Sp(.14,.14,.14,1,0,0,"#fff"),Sp(.14,.14,.14,-.5,.87,0,"#fff"),Sp(.14,.14,.14,-.5,-.87,.2,"#fff")]],
+ [/robot|रोबोट|रोबोट/,()=>[Bx(.9,1.1,.5,0,0,0,"#9ab"),Bx(.6,.5,.5,0,.95,0,"#cde"),Sp(.1,.1,.05,-.14,1,.26,"#6ff"),Sp(.1,.1,.05,.14,1,.26,"#6ff"),Bx(.25,.9,.25,-.65,.05,0,"#9ab"),Bx(.25,.9,.25,.65,.05,0,"#9ab"),Bx(.3,.9,.3,-.25,-1,0,"#789"),Bx(.3,.9,.3,.25,-1,0,"#789"),Cy(.05,.3,.05,0,1.35,0,"#f55")]],
+ [/human|man\b|person|body|इंसान|आदमी|मानव|insaan|aadmi|इन्सान|व्यक्ति/,()=>[Sp(.45,.5,.45,0,1.45,0,"#6cf"),Cy(.2,.2,.2,0,1.15,0,"#6cf"),Sp(.85,1.2,.45,0,.55,0,"#6cf"),Cy(.2,1,.2,-.6,.55,0,"#6cf",[0,0,.15]),Cy(.2,1,.2,.6,.55,0,"#6cf",[0,0,-.15]),Cy(.28,1.1,.28,-.22,-.55,0,"#6cf"),Cy(.28,1.1,.28,.22,-.55,0,"#6cf")]],
+ [/plane|aeroplane|jet|हवाई|जहाज|विमान|airplane/,()=>[["lat",[0,0,0],[1,1,1],[0,0,1.5708],"#eee",[[0,-1.6],[.3,-1.3],[.3,1],[.12,1.7],[0,1.9]],12],Ex([[0,.6],[2,-.4],[2,-.7],[0,-.5]],.06,0,0,0,"#6cf",0,[1.5708,0,0]),Ex([[0,.6],[-2,-.4],[-2,-.7],[0,-.5]],.06,0,0,0,"#6cf",0,[1.5708,0,0]),Ex([[-1.4,.2],[-1.9,.9],[-1.6,.9],[-1.1,.2]],.05,0,0,0,"#e33",0)]],
+ [/chair|कुर्सी|kursi/,()=>[Bx(1,.12,1,0,0,0,"#c98"),Bx(1,1.1,.12,0,.6,-.45,"#c98"),...[[-.42,-.42],[.42,-.42],[-.42,.42],[.42,.42]].map(q=>Bx(.1,.9,.1,q[0],-.5,q[1],"#a76"))]],
+ [/table|टेबल|मेज़|मेज|mez|desk/,()=>[Bx(2,.12,1.2,0,0,0,"#c98"),...[[-.9,-.5],[.9,-.5],[-.9,.5],[.9,.5]].map(q=>Bx(.1,1,.1,q[0],-.55,q[1],"#a76"))]],
+ [/bottle|बोतल|botal/,()=>[Lt([[0,-1],[.4,-1],[.4,.2],[.15,.6],[.15,1],[0,1]],14,0,0,0,"#6cf")]],
+ [/bulb|बल्ब|lamp|लैंप|bijli/,()=>[Sp(.9,1,.9,0,.3,0,"#ffe27a"),Cy(.35,.4,.35,0,-.5,0,"#aaa"),Cy(.25,.15,.25,0,-.78,0,"#888")]],
+ [/phone|mobile|फोन|मोबाइल|smartphone/,()=>[Bx(.9,1.8,.1,0,0,0,"#345"),Bx(.78,1.55,.12,0,0,0,"#6cf")]],
+ [/flower|फूल|phool|gulab|गुलाब/,()=>[Cy(.06,1.5,.06,0,-.5,0,"#2fbf5a"),Sp(.3,.3,.3,0,.3,0,"#ffd24a"),...[...Array(8)].map((_,i)=>{const a=i/8*TAU;return Sp(.35,.12,.2,.45*Math.cos(a),.3,.45*Math.sin(a),"#ff6ea8")}),Sp(.5,.12,.2,.4,-.3,0,"#2fbf5a")]]
+];
+function buildModel(name,parts,opt,info){
+  const V=[],E=[],PR=[];
+  parts.forEach(p=>{
+    let g=p[0]==="ext"?extr(p[5],p[6],p[7]):p[0]==="lat"?lathe(p[5],p[6]):p[0]==="pol"?{v:p[5],e:p[5].slice(1).map((_,i)=>[i,i+1])}:p[0]==="pyr"?lathe([[0,-.5],[.7071,-.5],[0,.5]],4):GEO[p[0]]();
+    if(p[0]==="box"||p[0]==="pyr")g.v=g.v.map(q=>[q[0]*.7071-q[2]*.7071,q[1],q[0]*.7071+q[2]*.7071]);
+    const[sx,sy,sz]=p[2],[rx,ry,rz]=p[3],o=V.length,a=PR.length;
+    const T=q=>{let x=q[0]*sx,y=q[1]*sy,z=q[2]*sz,t;
+      t=y*Math.cos(rx)-z*Math.sin(rx);z=y*Math.sin(rx)+z*Math.cos(rx);y=t;
+      t=x*Math.cos(ry)+z*Math.sin(ry);z=-x*Math.sin(ry)+z*Math.cos(ry);x=t;
+      t=x*Math.cos(rz)-y*Math.sin(rz);y=x*Math.sin(rz)+y*Math.cos(rz);x=t;
+      return[x+p[1][0],y+p[1][1],z+p[1][2]]};
+    const e0=E.length;g.v.forEach(q=>V.push(T(q)));g.e.forEach(q=>E.push([q[0]+o,q[1]+o]));
+    PR.push({c:p[4]||"#6cf",e0,e1:E.length,v0:o,v1:V.length})});
+  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];V.forEach(q=>q.forEach((c,i)=>{mn[i]=Math.min(mn[i],c);mx[i]=Math.max(mx[i],c)}));
+  const k=2/Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2],.01),cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2;
+  const F=new Float32Array(V.length*3);V.forEach((q,i)=>{F[i*3]=(q[0]-cx)*k;F[i*3+1]=(q[1]-cy)*k;F[i*3+2]=(q[2]-cz)*k});
+  PR.forEach((p,i)=>{const c=[0,0,0],w=p.v1-p.v0;for(let k=p.v0;k<p.v1;k++)for(let a=0;a<3;a++)c[a]+=F[k*3+a]/w;const l=Math.hypot(c[0],c[1],c[2]);
+    p.dir=l>.18?c.map(v=>v/l*.9):[0,0,(i%2?1:-1)*(.4+(i>>1)*.18)];
+    const f=info&&(info[i]||(info.f&&info.f(i)));p.n=(f&&f[0])||parts[i][8]||"Part "+(i+1);p.d=(f&&f[1])||parts[i][9]||"No detail is stored for this part."});
+  const n=V.length;return{...(opt||{}),ex:0,exT:0,V:F,E,P:PR,X:new Float32Array(n),Y:new Float32Array(n),Z:new Float32Array(n),t0:performance.now()}
+}
+const PT=[...Array(90)].map(()=>({a:Math.random()*TAU,r:.35+Math.random()*1.1,y:Math.random()*2-1,v:.08+Math.random()*.2,w:(Math.random()-.5)*1.4}));
+let lis=false,sel=-1,lastInt=0,tourId=0,HT=null,cur=null;
+const sl=ms=>new Promise(r=>setTimeout(r,ms));
+function wrapT(str,n){const o=[];let l="";for(const w of str.split(" ")){if((l+" "+w).length>n){o.push(l);l=w}else l=l?l+" "+w:w}o.push(l);return o}
+function hitPart(px,py){const m=model;let bi=-1,bd=38*38;m.P.forEach((p,i)=>{for(let k=p.v0;k<p.v1;k++){const d=(m.X[k]-px)**2+(m.Y[k]-py)**2;if(d<bd){bd=d;bi=i}}});return bi}
+function drawM(W,H,cx,cy,by,t,rgb){
+  const m=model;if(HT&&HT.on)handStep(W,H);
+  m.ex+=(m.exT-m.ex)*.08;const ex=m.ex,dt=Math.min(.05,t-(m.lt||t));m.lt=t;
+  if(auto&&sel<0&&Date.now()-lastInt>3500)m.ph=(m.ph||0)+dt;
+  const s=Math.min(W,H*.9)*.34*zm*(1-.28*ex),yaw=(m.sway?Math.sin((m.ph||0)*.6)*.9:(m.ph||0)*.7)+dY,pt=cl((m.pitch==null?.14:m.pitch)+dP,-1.3,1.3),cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pt),sp=Math.sin(pt);
+  const rev=Math.min(1.08,(performance.now()-m.t0)/1500),sc=(t*.4)%1.4-.2,fl=(.85+.15*Math.random())*(.92+.08*Math.sin(t*3)),bob=Math.sin(t*1.6)*s*.03,V=m.V,X=m.X,Y=m.Y,Z=m.Z;
+  const gr=x.createRadialGradient(cx,cy,4,cx,cy,s*1.7);gr.addColorStop(0,"rgba(60,190,255,.22)");gr.addColorStop(.5,"rgba(120,60,255,.08)");gr.addColorStop(1,"rgba(0,0,0,0)");x.globalAlpha=1;x.fillStyle=gr;x.fillRect(0,0,W,H);
+  const pj=(a,b,c)=>{const px=a*cs+c*sn,pz=-a*sn+c*cs,qy=b*cp-pz*sp,qz=b*sp+pz*cp,f=1/(1+qz*s/(W*.9));return[cx+px*s*f,cy-qy*s*f+bob,qz]};
+  for(const p of m.P){const ox=p.dir[0]*ex,oy=p.dir[1]*ex,oz=p.dir[2]*ex;for(let i=p.v0;i<p.v1;i++){const q=pj(V[i*3]+ox,V[i*3+1]+oy,V[i*3+2]+oz);X[i]=q[0];Y[i]=q[1];Z[i]=q[2]}}
+  const vis=i=>(V[i*3+1]+1)/2<=rev;
+  m.P.forEach((p,pi)=>{const on=pi===sel,dim=sel>=0&&!on?.35:1;
+    for(let bk=0;bk<3;bk++){x.beginPath();for(let k=p.e0;k<p.e1;k++){const e=m.E[k];if(!vis(e[0])||!vis(e[1]))continue;const d=(Z[e[0]]+Z[e[1]])/2;if((d<-.35?0:d<.35?1:2)!==bk)continue;x.moveTo(X[e[0]],Y[e[0]]);x.lineTo(X[e[1]],Y[e[1]])}
+      x.strokeStyle=on?"#fff":p.c;x.lineJoin="round";const al=[1,.65,.38][bk]*fl*dim;x.lineWidth=on?7:5;x.globalAlpha=al*.16;x.stroke();x.lineWidth=on?2.2:1.4;x.globalAlpha=al;x.stroke()}
+    for(let i=p.v0;i<p.v1;i++){const h=(V[i*3+1]+1)/2;if(h>rev)continue;const lead=Math.abs(h-rev)<.05||Math.abs(h-sc)<.02,r=lead?4:on?2.6:1.8;x.globalAlpha=(lead?1:cl(.8-Z[i]*.3,.25,.9))*fl*dim;x.fillStyle=lead||on?"#fff":"#dff";x.fillRect(X[i]-r/2,Y[i]-r/2,r,r)}});
+  for(const q of PT){q.y+=q.v*.016;if(q.y>1.1)q.y=-1;const a=q.a+t*q.w,u=pj(q.r*Math.cos(a),q.y,q.r*Math.sin(a));x.globalAlpha=.6*fl;x.fillStyle=`hsl(${(q.a*57+t*50)%360},100%,68%)`;x.fillRect(u[0],u[1],2,2)}
+  x.lineWidth=1.2;x.setLineDash([10,9]);for(let k=0;k<3;k++){x.strokeStyle=["#00e5ff","#ff4bd8","#ffd24a"][k];x.globalAlpha=.5;x.lineDashOffset=-t*(25+k*15)*(k%2?-1:1);x.beginPath();x.ellipse(cx,by,W*(.17+k*.05),H*(.038+k*.01),0,0,TAU);x.stroke()}x.setLineDash([]);
+  if(lis){x.strokeStyle="#fff";x.globalAlpha=.5+.4*Math.sin(t*8);x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*.36,H*.075,0,0,TAU);x.stroke()}
+  x.globalCompositeOperation="source-over";
+  if(sel>=0&&m.P[sel]){const p=m.P[sel],c=pj(p.ctr[0]+p.dir[0]*ex,p.ctr[1]+p.dir[1]*ex,p.ctr[2]+p.dir[2]*ex),cw=Math.min(W*.92,340),L=wrapT(p.d,Math.floor(cw/8)),ch=40+L.length*17,cx0=(W-cw)/2,cy0=H*.03;
+    x.globalAlpha=1;x.strokeStyle="#fff";x.lineWidth=1.5;x.beginPath();x.arc(c[0],c[1],9,0,TAU);x.moveTo(c[0],c[1]-9);x.lineTo(c[0],cy0+ch);x.stroke();
+    x.fillStyle="rgba(3,20,38,.88)";x.strokeStyle="#00e5ff";x.beginPath();x.rect(cx0,cy0,cw,ch);x.fill();x.stroke();x.textAlign="left";x.fillStyle="#00e5ff";x.font="bold 14px monospace";x.fillText(p.n.toUpperCase(),cx0+12,cy0+22);x.fillStyle="#e8faff";x.font="12px monospace";L.forEach((l,i)=>x.fillText(l,cx0+12,cy0+42+i*17))}
+  if(HT&&HT.pts){x.globalAlpha=.9;HT.pts.forEach(h=>h.forEach((q,i)=>{x.fillStyle=i%4===0&&i?"#ff4bd8":"#00e5ff";x.fillRect((1-q.x)*W-2,q.y*H-2,4,4)}));if(cur){x.strokeStyle="#ffd24a";x.lineWidth=2;x.beginPath();x.arc(cur[0],cur[1],14,0,TAU);x.stroke()}}
+  x.globalCompositeOperation="lighter";
+}
+function handStep(W,H){
+  const v=HT.v;if(v.readyState<2||!HT.hl)return;
+  if(v.currentTime!==HT.lt){HT.lt=v.currentTime;try{HT.pts=HT.hl.detectForVideo(v,performance.now()).landmarks}catch{}}
+  const L=HT.pts||[],d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);cur=null;
+  if(L.length===2){model.exT=cl((d(L[0][9],L[1][9])-.25)/.35,0,1);if(model.exT<.1)sel=-1;HT.last=null;lastInt=Date.now()}
+  else if(L.length===1){const h=L[0],sz=d(h[0],h[9])||.1,pinch=d(h[4],h[8])/sz<.35,point=h[8].y<h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y,hx=h[9].x,hy=h[9].y;lastInt=Date.now();
+    if(point){cur=[(1-h[8].x)*W,h[8].y*H];const i=hitPart(cur[0],cur[1]);if(i>=0&&i!==sel){if(HT.dw&&HT.dw[0]===i){if(Date.now()-HT.dw[1]>700){sel=i;speak(model.P[i].n+". "+model.P[i].d);HT.dw=null}}else HT.dw=[i,Date.now()]}else if(i<0)HT.dw=null;HT.last=null}
+    else{if(HT.last){if(pinch)zm=cl(zm*(1+(HT.last[1]-hy)*2.5),.4,2.2);else{dY+=(HT.last[0]-hx)*5;dP+=(hy-HT.last[1])*3}}HT.last=[hx,hy]}}
+  else HT.last=null}
+async function handOn(){
+  if(HT){HT.st.getTracks().forEach(t=>t.stop());HT.v.remove();HT=null;holoMsg("Hand control off");return}
+  try{const v=document.createElement("video");v.muted=true;v.playsInline=true;v.style.cssText="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none";document.body.appendChild(v);
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480}});v.srcObject=st;await v.play();HT={v,st,on:true};
+    const B="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",M=await import(B+"/vision_bundle.mjs"),F=await M.FilesetResolver.forVisionTasks(B+"/wasm");
+    HT.hl=await M.HandLandmarker.createFromOptions(F,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:2});
+    holoMsg("Hand control on. Move your hand to rotate, pinch to zoom, point at a part, pull two hands apart to separate.")}
+  catch(e){if(HT){HT.st.getTracks().forEach(t=>t.stop());HT.v.remove()}HT=null;holoMsg("Hand control could not start. Allow the camera and check your internet.")}}
+async function tour(){const id=++tourId;if(!model)return;model.exT=1;await sl(1400);const seen=new Set();
+  for(let i=0;i<model.P.length&&id===tourId;i++){const p=model.P[i];if(seen.has(p.n))continue;seen.add(p.n);sel=i;speak(p.n+". "+p.d);await sl(1500);while(id===tourId&&speechSynthesis.speaking)await sl(300)}
+  if(id===tourId){sel=-1;model.exT=0;speak("All parts joined again.")}}
+function holoCmd(raw){
+  const q=raw.toLowerCase();if(!model)return false;
+  if(/(hand|haath|finger|ungli|हाथ|उंगली|उँगली)/.test(q)&&/(control|कंट्रोल|on|off|chalu|चालू|बंद|band|start)/.test(q)){handOn();return true}
+  if(/(alag|separate|explode|disassemble|todo|tod do|अलग|तोड़)/.test(q)){tourId++;model.exT=1;return true}
+  if(/(jodo|jod do|join|assemble|attach|combine|जोड़|जोड)/.test(q)){tourId++;model.exT=0;sel=-1;return true}
+  if(/(\bparts?\b|पार्ट|हिस्से|हिस्सा|पुर्ज|components?|jankari|जानकारी)/.test(q)){tour();return true}
+  if(/(\bstop\b|ruko|रुको)/.test(q)){tourId++;try{speechSynthesis.cancel()}catch{}return true}
+  return false}
+const I=(k,a,f)=>{const l=LIB.find(l=>l[0].test(k));a.f=f;l[3]=a};
+I("reactor",[["Housing","Outer casing that holds the reactor in the chest plate."],["Outer ring","Containment ring that stabilises the plasma field."],["Middle ring","Channels energy between the coils and the core."],["Inner ring","Focuses the output beam around the core."],["Triangle plate","Aligns the field and carries the power link."],["Palladium core","Glowing core that produces the reactor power."],["Core light","Bright centre that shows live power output."]],i=>i%2?["Copper coil","Electromagnetic coil that shapes the energy field."]:["Relay node","Small relay that balances power around the ring."]);
+I("car",[["Body","Main shell that carries the cabin and passengers."],["Wheel","Rolls on the road and carries the weight."],["Wheel","Rolls on the road and carries the weight."],["Wheel","Rolls on the road and carries the weight."],["Wheel","Rolls on the road and carries the weight."],["Headlight","Lights the road ahead at night."],["Headlight","Lights the road ahead at night."]]);
+I("rocket",[["Fuselage","Main tube that holds the fuel and the payload."],["Window","Porthole for the crew to look outside."],["Engine flame","Exhaust thrust that pushes the rocket upward."]],i=>["Fin","Keeps the rocket stable during flight."]);
+I("house",[["Walls","Main structure that holds the roof and shelters people."],["Roof","Keeps rain and sun out of the house."],["Door","Main entrance of the house."],["Window","Lets light and air into the room."],["Window","Lets light and air into the room."],["Chimney","Carries smoke out of the house."]]);
+I("human",[["Head","Holds the brain, eyes, ears and mouth."],["Neck","Connects the head to the body."],["Torso","Holds the heart, lungs and other vital organs."],["Arm","Used to reach, lift and hold things."],["Arm","Used to reach, lift and hold things."],["Leg","Carries body weight for walking and running."],["Leg","Carries body weight for walking and running."]]);
+I("plane",[["Fuselage","Main body that carries passengers and cargo."],["Wing","Creates the lift that keeps the plane in the air."],["Wing","Creates the lift that keeps the plane in the air."],["Tail fin","Keeps the plane straight and steady."]]);
+I("robot",[["Torso","Holds the battery and the main circuits."],["Head","Holds the cameras and the sensors."],["Eye sensor","Camera that sees the surroundings."],["Eye sensor","Camera that sees the surroundings."],["Arm","Moves and grips objects."],["Arm","Moves and grips objects."],["Leg","Drives walking and balance."],["Leg","Drives walking and balance."],["Antenna","Sends and receives wireless signals."]]);
+I("solar",[["Sun","Star at the centre that gives light and heat."]],i=>i%2?["Orbit "+(i+1>>1),"Path the planet follows around the sun."]:["Planet "+(i>>1),"Circles the sun in its own orbit."]);
+I("earth",[["Globe","Our planet, covered by oceans and land."],["Orbit ring","Path of satellites around the planet."],["Moon","Natural satellite that causes the tides."]]);
+I("atom",[["Nucleus","Dense centre made of protons and neutrons."],["Orbit","Path where an electron moves."],["Orbit","Path where an electron moves."],["Orbit","Path where an electron moves."],["Electron","Tiny charged particle that carries current."],["Electron","Tiny charged particle that carries current."],["Electron","Tiny charged particle that carries current."]]);
+I("taj",[["Platform","Raised base that carries the whole monument."],["Main hall","Central chamber that holds the tombs."],["Main dome","Large marble dome that crowns the hall."],["Finial","Golden spire on top of the dome."],["Chhatri","Small domed pavilion around the main dome."],["Chhatri","Small domed pavilion around the main dome."],["Chhatri","Small domed pavilion around the main dome."],["Chhatri","Small domed pavilion around the main dome."]],i=>(i-8)%2?["Minaret top","Small dome that crowns each minaret."]:["Minaret","Tall tower that frames the main tomb."]);
+const hiL=()=>document.getElementById("lang").value==="hi-IN";
+const STOP=new Set("make create generate show display build render draw me mujhe mera meri hologram holo 3d model module object of for a an the ka ki ke ko banao bana banado dikhao dikha do de dena kar karo please ek hai chahiye jarvis thoda aur ye yeh wala wali home bolo open start studio kholo khol band".split(" ").concat("होलोग्राम","बनाओ","बना","दिखाओ","दिखा","का","की","के","को","एक","मुझे","मेरा","मेरी","दो","दे","कर","करो","थ्री","डी","मॉडल","मॉड्यूल","जार्विस","प्लीज","चाहिए","है","ऑब्जेक्ट","वाला","वाली","बोलो","खोलो","खोल","स्टूडियो","ओपन"));
+function extractObj(raw){return raw.toLowerCase().replace(/[.,!?।"]/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w)).join(" ").trim()}
+async function aiBlueprint(name){
+  const q=`Return ONLY compact JSON, no markdown, no prose: a simple recognisable 3D model of "${name}" from 6-24 primitives. Format {"parts":[{"t":"box|sphere|cyl|cone|torus","p":[x,y,z],"s":[w,h,d],"r":[rx,ry,rz],"c":"#hex","n":"part name","d":"what this part does, max 14 words"}]}. Each primitive is one real component of the object. Y is up, units arbitrary, centered near origin, parts overlap to form the shape.`;
+  const r=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,language:"en-US",memoryId:memoryId+"-holo"})});
+  const d=await r.json(),txt=String(d.response||d.reply||d.message||d.text||""),j=txt.match(/\{[\s\S]*\}/);if(!j)throw 0;
+  const a=JSON.parse(j[0]).parts,K={box:Bx,sphere:Sp,cyl:Cy,cone:Co,torus:To},o=[];
+  for(const p of a.slice(0,40)){const f=K[p.t];if(!f||!p.p||!p.s)continue;const[px,py,pz]=p.p.map(Number),[sx,sy,sz]=p.s.map(Number);if([px,py,pz,sx,sy,sz].some(v=>!isFinite(v)))continue;{const a=f(sx,sy,sz,px,py,pz,/^#[0-9a-f]{3,6}$/i.test(p.c)?p.c:"#6cf",(p.r||[0,0,0]).map(v=>+v||0));a[8]=String(p.n||"").slice(0,40);a[9]=String(p.d||"").slice(0,160);o.push(a)}}
+  if(o.length<2)throw 0;return o}
+function holoMsg(m){speak(m)}
+function idle(){const h=LIB[0];model=buildModel("arc reactor",h[1](),h[2],h[3])}
+async function makeHolo(raw){
+  const name=extractObj(raw)||raw.trim();if(!name)return;show("holo");
+  const hit=LIB.find(l=>l[0].test(name));let parts=null;
+  try{parts=hit?hit[1]():await aiBlueprint(name)}catch(e){parts=null}
+  if(!parts){holoMsg(hiL()?`${name} ka model nahi ban paya. Koi aur object bolo.`:`I could not build ${name}. Try another object.`);return}
+  img=null;pts=[];model=buildModel(name,parts,hit&&hit[2],hit&&hit[3]);dY=0;dP=0;sel=-1;tourId++;
+  holoMsg(hiL()?`${name} hologram taiyaar hai.`:`${name} hologram ready.`)
+}
+function holoMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||lis)return;
+  const r=new SR();r.lang=document.getElementById("lang").value;r.interimResults=false;lis=true;
+  r.onresult=e=>{const v=e.results[0][0].transcript;if(!holoCmd(v))makeHolo(v)};r.onerror=r.onend=()=>{lis=false};try{r.start()}catch{lis=false}}
 
 function draw(ms){
   requestAnimationFrame(draw);
@@ -1426,7 +1603,8 @@ function draw(ms){
   const bm=x.createLinearGradient(0,by,0,cy-H*.38);bm.addColorStop(0,`rgba(${rgb},.22)`);bm.addColorStop(1,`rgba(${rgb},0)`);
   x.fillStyle=bm;x.beginPath();x.moveTo(cx-W*.14,by);x.lineTo(cx+W*.14,by);x.lineTo(cx+W*.3,cy-H*.38);x.lineTo(cx-W*.3,cy-H*.38);x.fill();
   for(let k=0;k<3;k++){x.strokeStyle=`rgba(${rgb},${.8-k*.22})`;x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*(.14+k*.035),H*(.03+k*.008),0,0,TAU);x.stroke()}
-  if(pts.length){
+  if(!model&&!pts.length)idle();
+  if(model){drawM(W,H,cx,cy,by,t,rgb)}else if(pts.length){
     const s=Math.min(W,H)*.66/Math.max(iw,ih),yaw=(auto?Math.sin(t*.6)*.7:0)+dY,cs=Math.cos(yaw),sn=Math.sin(yaw),sy=(t*.3)%1.2-.1,fl=.88+.12*Math.random();
     const gl=Math.random()<.025?{y:Math.random(),o:(Math.random()-.5)*16}:null,sz=Math.max(1.2,s*.9);
     const P=p=>{const X=p.x*s,Z=p.z*s,rx=X*cs+Z*sn,rz=-X*sn+Z*cs,f=1/(1+rz/(W*.9));return[cx+rx*f+(gl&&Math.abs(p.ny-gl.y)<.05?gl.o:0),cy+p.y*s*f,f]};
@@ -1448,7 +1626,8 @@ const prev=window.askJarvis;
 window.askJarvis=async m=>{
   const raw=String(m||'').trim();
   const low=raw.toLowerCase();
-  const holoIntent=/(hologram|holo|होलोग्राम|3d\s*(model|object)|3d मॉडल)/i.test(raw);
+  if(!pg.hidden&&holo.style.display!=="none"&&holoCmd(raw))return;
+  const holoIntent=/(hologram|holo|होलोग्राम|3d\s*(model|module|object)|3d मॉडल|थ्री\s*डी)/i.test(raw);
   if(!holoIntent) return prev(m);
 
   const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;speak(msg);};
@@ -1464,15 +1643,9 @@ window.askJarvis=async m=>{
   })();
 
   show("holo");
-  if(objectName){
-    sayH(`You asked for a hologram of ${objectName}. The current Hologram Studio can turn a photo of it into a hologram-style display, but it cannot yet create a brand-new 3D model from voice alone. Choose or capture a photo of ${objectName} to continue.`);
-    return;
-  }
-  if(/^(?:open|show|start)\s+(?:the\s+)?(?:hologram|holo)(?:\s+studio)?[.!?]*$/i.test(low) || /^(?:hologram|holo|होलोग्राम)(?:\s+खोलो)?[.!?]*$/i.test(low)){
-    sayH("Hologram Studio is open and ready. Tell me what object you want to display. For now, I can convert its photo into a hologram-style view.");
-    return;
-  }
-  sayH("I understood that you want a hologram. Tell me the object in your own words. The current studio can convert a photo into a hologram-style view; creating a brand-new 3D model directly from voice is not available yet.");
+  const obj=extractObj(raw);
+  if(obj)makeHolo(obj);
+  return;
 };
 })();
 </script>
