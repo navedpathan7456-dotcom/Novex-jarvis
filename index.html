@@ -1050,7 +1050,8 @@ function setWake(on){
 wakeBtn.onclick=()=>setWake(!wakeOn);
 setInterval(()=>{
   if(!wakeOn||listening)return;
-  const talking=speechSynthesis.speaking;
+  const audio=window.nxTtsAudio;
+  const talking=speechSynthesis.speaking || !!(audio && !audio.paused && !audio.ended);
   if(talking&&wakeRun){try{wake.stop()}catch{}}
   else if(!talking&&!wakeRun){try{wake.lang=$("lang").value;wake.start()}catch{}}
 },700);
@@ -2502,5 +2503,57 @@ pg.addEventListener("click",e=>{
 const sv=ls("nx_accent");if(sv&&/^#[0-9a-f]{6}$/i.test(sv))accent(sv);
 })();
 </script>
+
+<script id="novex-elevenlabs-viraj">
+/* NOVEX JARVIS: ElevenLabs Viraj TTS. API key stays on Cloudflare Worker. */
+(()=>{
+  const endpoint=()=>String(typeof AI_ENDPOINT!=="undefined"?AI_ENDPOINT:"").replace(/\/?$/,"")+"/tts";
+  const nativeSpeak=window.speak ? window.speak.bind(window) : null;
+  let currentUrl=null,queueId=0;
+  const status=(s)=>{try{if(typeof setStatus==="function")setStatus(s)}catch{}};
+  const voiceState=(v)=>{for(const id of ["voiceMetric","liveVoice"]){const e=document.getElementById(id);if(e)e.textContent=v}};
+  function stopAudio(){
+    queueId++;
+    const a=window.nxTtsAudio;
+    if(a){try{a.pause();a.removeAttribute("src");a.load()}catch{}}
+    if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null}
+  }
+  async function speakWithViraj(text){
+    const spoken=String(text||"").trim();if(!spoken)return;
+    stopAudio();
+    const myQueue=queueId;
+    try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch{}
+    status("GENERATING VIRAJ VOICE...");voiceState("GENERATING");
+    try{
+      const headers={"Content-Type":"application/json"};
+      const token=localStorage.getItem("nx_token");
+      if(token)headers.Authorization="Bearer "+token;
+      const response=await fetch(endpoint(),{method:"POST",headers,body:JSON.stringify({text:spoken.slice(0,2000),language:(document.getElementById("lang")||{}).value||"en-IN"})});
+      if(!response.ok){let detail="";try{const j=await response.json();detail=j.error||j.response||""}catch{}throw new Error(detail||("TTS HTTP "+response.status))}
+      const blob=await response.blob();
+      if(myQueue!==queueId)return;
+      if(!blob.size)throw new Error("Empty audio response");
+      currentUrl=URL.createObjectURL(blob);
+      const audio=window.nxTtsAudio||new Audio();window.nxTtsAudio=audio;
+      audio.onplay=()=>{status("JARVIS SPEAKING — VIRAJ");voiceState("VIRAJ ACTIVE");document.body.classList.add("ai-speaking")};
+      audio.onended=()=>{if(myQueue!==queueId)return;document.body.classList.remove("ai-speaking");status("SYSTEM READY");voiceState("READY");if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null}};
+      audio.onerror=()=>{document.body.classList.remove("ai-speaking");status("VOICE PLAYBACK ERROR");voiceState("ERROR")};
+      audio.src=currentUrl;audio.preload="auto";
+      await audio.play();
+    }catch(err){
+      if(myQueue!==queueId)return;
+      console.warn("ElevenLabs Viraj voice unavailable; using device voice.",err);
+      document.body.classList.remove("ai-speaking");
+      if(nativeSpeak){status("USING DEVICE VOICE");voiceState("FALLBACK");nativeSpeak(spoken)}
+      else{status("VOICE ERROR");voiceState("ERROR")}
+    }
+  }
+  window.speak=speakWithViraj;
+  window.nxStopVirajVoice=stopAudio;
+  const stop=document.getElementById("stopBtn");
+  if(stop)stop.addEventListener("click",()=>{stopAudio();document.body.classList.remove("ai-speaking")});
+})();
+</script>
+
 </body>
 </html>
