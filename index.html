@@ -542,7 +542,7 @@ body.ai-listening .core{box-shadow:0 0 45px #00efff99,0 0 130px #168bff66,inset 
 
       <div class="module">
         <strong>VOICE ENGINE</strong>
-        <small>Browser Speech Engine</small>
+        <small>ElevenLabs Viraj Voice</small>
       </div>
     </div>
 
@@ -614,7 +614,7 @@ function addMessage(text, type){
   $("chat").scrollTop = $("chat").scrollHeight;
 }
 
-function speak(text) {
+function nativeDeviceSpeak(text) {
   if (!text || !("speechSynthesis" in window)) {
     setStatus("VOICE NOT AVAILABLE");
     return;
@@ -706,7 +706,7 @@ async function askJarvis(message){
 
     setStatus("SYSTEM READY");
 
-    speak(reply);
+    window.speak(reply);
 
   }catch(error){
     console.error(error);
@@ -740,7 +740,7 @@ $("userInput").addEventListener("keydown",e=>{
 });
 
 $("speakBtn").onclick = ()=>{
-  if(lastAIText) speak(lastAIText);
+  if(lastAIText) window.speak(lastAIText);
   else setStatus("NO VOICE MESSAGE");
 };
 
@@ -902,7 +902,7 @@ const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==
 function reply(text,link,spoken){
   addMessage(text,"bot");
   if(link){const a=document.createElement("a");a.className="msg-link";a.href=link;a.target="_blank";a.rel="noopener";a.textContent="OPEN ↗";$("chat").lastChild.appendChild(a);$("chat").scrollTop=$("chat").scrollHeight}
-  lastAIText=spoken||text;speak(spoken||text);setStatus("SYSTEM READY");
+  lastAIText=spoken||text;window.speak(spoken||text);setStatus("SYSTEM READY");
 }
 function go(url,msg){const w=window.open(url,"_blank");if(w)try{w.opener=null}catch{}reply(msg,w?null:url)}
 const pos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{timeout:8000}):no());
@@ -1129,7 +1129,7 @@ f.onsubmit=async ev=>{
     if(!r.ok||!d.token)throw new Error(d.error||"ACCESS DENIED");
     localStorage.setItem("nx_token",d.token);localStorage.setItem("nx_exp",String(d.exp));
     $$("jlPass").value="";msg.textContent="ACCESS GRANTED. WELCOME, SIR";f.classList.add("jl-ok");
-    try{speak("Access granted. Welcome back, sir.")}catch{}
+    try{window.speak("Access granted. Welcome back, sir.")}catch{}
     setTimeout(hide,900);
   }catch(e){
     msg.textContent=/fetch/i.test(e.message)?"SERVER UNREACHABLE":e.message;
@@ -1173,7 +1173,7 @@ async function brief(){
   const notes=gj("nx_notes",[]).slice(-3).map(n=>n.t);
   const nt=notes.length?L("Recent notes: ","हाल के नोट्स: ")+notes.join("; ")+".":"";
   const text=[greet,L(`It is ${hm(now,loc)} on ${date}.`,`अभी ${hm(now,loc)} हुए हैं, आज ${date} है।`),w,rt,nt].filter(Boolean).join("\n");
-  addMessage(text,"bot");lastAIText=text.replace(/\n/g," ");speak(lastAIText);setStatus("SYSTEM READY");
+  addMessage(text,"bot");lastAIText=text.replace(/\n/g," ");window.speak(lastAIText);setStatus("SYSTEM READY");
 }
 const BR=/^(good morning|morning|suprabhat|सुप्रभात|गुड मॉर्निंग)( jarvis)?$|\b(morning|daily) (briefing|update|report)\b|^briefing$|^brief me\b/i;
 const prev=window.askJarvis;
@@ -1238,7 +1238,7 @@ window.speak=function(text){
   });
 };
 const ch=document.querySelector(".chips"),mk=(t,f)=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=f;if(ch)ch.appendChild(b)};
-const sample=()=>speak(lk()==="hi"?"नमस्ते, मैं जार्विस हूँ। बताइए, क्या करना है?":"Hello, I am Jarvis. How may I assist you?");
+const sample=()=>window.speak(lk()==="hi"?"नमस्ते, मैं जार्विस हूँ। बताइए, क्या करना है?":"Hello, I am Jarvis. How may I assist you?");
 mk("VOICE",()=>{
   load();const c=cands();
   if(!c.length){addMessage("Is device par is language ki koi voice nahi mili. Phone Settings → Text-to-speech me voice data download karo.","bot");return}
@@ -1416,7 +1416,7 @@ wrap.onpointermove=e=>{const p=ptr.get(e.pointerId);if(!p)return;lastInt=Date.no
 wrap.onpointerup=wrap.onpointercancel=e=>{const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(!p||p.mv||ptr.size||Date.now()-p.t>400||!model)return;
   const now=Date.now();if(now-lastTap<350){clearTimeout(tapT);lastTap=0;model.exT=model.exT?0:1;if(!model.exT)sel=-1;return}
   lastTap=now;const r=hc.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  tapT=setTimeout(()=>{const i=hitPart(px,py);if(i>=0){sel=i;speak(model.P[i].n+". "+model.P[i].d)}else if(sel>=0)sel=-1;else holoMic()},300)};
+  tapT=setTimeout(()=>{const i=hitPart(px,py);if(i>=0){sel=i;window.speak(model.P[i].n+". "+model.P[i].d)}else if(sel>=0)sel=-1;else holoMic()},300)};
 wrap.onwheel=e=>{e.preventDefault();zm=cl(zm*(e.deltaY<0?1.08:.93),.4,2.2)};
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f&&/^image\//.test(f.type)){e.preventDefault();show("holo");load(f)}});
@@ -1553,7 +1553,7 @@ function handStep(W,H){
   const L=HT.pts||[],d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);cur=null;
   if(L.length===2){model.exT=cl((d(L[0][9],L[1][9])-.25)/.35,0,1);if(model.exT<.1)sel=-1;HT.last=null;lastInt=Date.now()}
   else if(L.length===1){const h=L[0],sz=d(h[0],h[9])||.1,pinch=d(h[4],h[8])/sz<.35,point=h[8].y<h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y,hx=h[9].x,hy=h[9].y;lastInt=Date.now();
-    if(point){cur=[(1-h[8].x)*W,h[8].y*H];const i=hitPart(cur[0],cur[1]);if(i>=0&&i!==sel){if(HT.dw&&HT.dw[0]===i){if(Date.now()-HT.dw[1]>700){sel=i;speak(model.P[i].n+". "+model.P[i].d);HT.dw=null}}else HT.dw=[i,Date.now()]}else if(i<0)HT.dw=null;HT.last=null}
+    if(point){cur=[(1-h[8].x)*W,h[8].y*H];const i=hitPart(cur[0],cur[1]);if(i>=0&&i!==sel){if(HT.dw&&HT.dw[0]===i){if(Date.now()-HT.dw[1]>700){sel=i;window.speak(model.P[i].n+". "+model.P[i].d);HT.dw=null}}else HT.dw=[i,Date.now()]}else if(i<0)HT.dw=null;HT.last=null}
     else{if(HT.last){if(pinch)zm=cl(zm*(1+(HT.last[1]-hy)*2.5),.4,2.2);else{dY+=(HT.last[0]-hx)*5;dP+=(hy-HT.last[1])*3}}HT.last=[hx,hy]}}
   else HT.last=null}
 async function handOn(quiet){
@@ -1565,8 +1565,8 @@ async function handOn(quiet){
     if(!quiet)holoMsg("Hand control on. Move your hand to rotate, pinch to zoom, point at a part, pull two hands apart to separate.")}
   catch(e){if(HT){HT.st.getTracks().forEach(t=>t.stop());HT.v.remove()}HT=null;holoMsg("Hand control could not start. Allow the camera and check your internet.")}}
 async function tour(){const id=++tourId;if(!model)return;model.exT=1;await sl(1400);const seen=new Set();
-  for(let i=0;i<model.P.length&&id===tourId;i++){const p=model.P[i];if(seen.has(p.n))continue;seen.add(p.n);sel=i;speak(p.n+". "+p.d);await sl(1500);while(id===tourId&&speechSynthesis.speaking)await sl(300)}
-  if(id===tourId){sel=-1;model.exT=0;speak("All parts joined again.")}}
+  for(let i=0;i<model.P.length&&id===tourId;i++){const p=model.P[i];if(seen.has(p.n))continue;seen.add(p.n);sel=i;window.speak(p.n+". "+p.d);await sl(1500);while(id===tourId&&speechSynthesis.speaking)await sl(300)}
+  if(id===tourId){sel=-1;model.exT=0;window.speak("All parts joined again.")}}
 function holoCmd(raw){
   const q=raw.toLowerCase();if(!model)return false;
   if(/(hand|haath|finger|ungli|हाथ|उंगली|उँगली)/.test(q)&&/(control|कंट्रोल|on|off|chalu|चालू|बंद|band|start)/.test(q)){handOn();return true}
@@ -1598,7 +1598,7 @@ async function aiBlueprint(name){
   const a=JSON.parse(j[0]).parts,K={box:Bx,sphere:Sp,cyl:Cy,cone:Co,torus:To},o=[];
   for(const p of a.slice(0,40)){const f=K[p.t];if(!f||!p.p||!p.s)continue;const[px,py,pz]=p.p.map(Number),[sx,sy,sz]=p.s.map(Number);if([px,py,pz,sx,sy,sz].some(v=>!isFinite(v)))continue;{const a=f(sx,sy,sz,px,py,pz,/^#[0-9a-f]{3,6}$/i.test(p.c)?p.c:"#6cf",(p.r||[0,0,0]).map(v=>+v||0));a[8]=String(p.n||"").slice(0,40);a[9]=String(p.d||"").slice(0,160);o.push(a)}}
   if(o.length<2)throw 0;return o}
-function holoMsg(m){speak(m)}
+function holoMsg(m){window.speak(m)}
 function idle(){const h=LIB[0];model=buildModel("arc reactor",h[1](),h[2],h[3])}
 async function makeHolo(raw){
   const name=extractObj(raw)||raw.trim();if(!name)return;show("holo");
@@ -1652,7 +1652,7 @@ window.askJarvis=async m=>{
   const holoIntent=/(hologram|holo|होलोग्राम|3d\s*(model|module|object)|3d मॉडल|थ्री\s*डी)/i.test(raw);
   if(!holoIntent) return prev(m);
 
-  const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;speak(msg);};
+  const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;window.speak(msg);};
   const objectName=(()=>{
     const patterns=[
       /(?:make|create|generate|show|display|build|render)\s+(?:me\s+)?(?:a\s+)?(.+?)\s+(?:hologram|holo)(?:\s+please)?[.!?]*$/i,
@@ -1689,7 +1689,7 @@ window.jvGoogle=async()=>{
 /* PHONE CONTROL: web-level device features + automation bridge (MacroDroid/Tasker webhook) */
 (()=>{
 const lsg=k=>{try{return localStorage.getItem(k)||""}catch{return""}};
-const say=(t,link)=>{addMessage(t,"bot");if(link){const a=document.createElement("a");a.className="msg-link";a.href=link;a.textContent="TAP TO OPEN ↗";$("chat").lastChild.appendChild(a);$("chat").scrollTop=$("chat").scrollHeight}lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const say=(t,link)=>{addMessage(t,"bot");if(link){const a=document.createElement("a");a.className="msg-link";a.href=link;a.textContent="TAP TO OPEN ↗";$("chat").lastChild.appendChild(a);$("chat").scrollTop=$("chat").scrollHeight}lastAIText=t;window.speak(t);setStatus("SYSTEM READY")};
 let ts=null;
 async function torch(on){
   try{
@@ -1742,7 +1742,7 @@ if(h){
 (()=>{
 const NP=window.NovexPhone;if(!NP||!NP.available||!NP.available())return;
 const prev=window.askJarvis;
-const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const say=t=>{addMessage(t,"bot");lastAIText=t;window.speak(t);setStatus("SYSTEM READY")};
 const M=[
  [/\bunmute\b/i,"unmute"],
  [/(flash ?light|torch).*\b(off|band)\b|\b(off|band)\b.*(flash ?light|torch)/i,"torch_off"],
@@ -1798,7 +1798,7 @@ const YOU=/(\byou\b|\byour\b|tumhe|tumhar|tujhe|tera|teri|aapko|aapka|aapki|aapk
 const WHO=/(who|kisne|kaun|kon).*(made|created|built|banaya|develop|owner|creator|maker|malik)|(creator|maker|owner|developer|malik)/i;
 const PRIV=/(storage|database|server|api ?key|password|source code|system prompt|personal (detail|info)|private (detail|info)|kahan.*(save|store|rakh)|where.*(stored|saved|hosted))/i;
 const MINE=/(phone|mobile|device|\bmera\b|\bmeri\b|\bmere\b|\bmy\b)/i;
-const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const say=t=>{addMessage(t,"bot");lastAIText=t;window.speak(t);setStatus("SYSTEM READY")};
 const prev=window.askJarvis;
 window.askJarvis=async m=>{
   const t=String(m);
@@ -2120,7 +2120,7 @@ requestAnimationFrame(frame);
 (()=>{
 const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/");
 const NP=()=>window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
-const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const say=t=>{addMessage(t,"bot");lastAIText=t;window.speak(t);setStatus("SYSTEM READY")};
 const st=document.createElement("style");
 st.textContent="#jvPlayer{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(560px,94vw);z-index:8;background:#000;border:1px solid rgba(255,138,31,.6);border-radius:14px;overflow:hidden;box-shadow:0 0 30px rgba(0,0,0,.8)}#jvPlayer iframe{display:block;width:100%;aspect-ratio:16/9;border:0}#jvPlayer .bar{display:flex;gap:6px;align-items:center;padding:6px 8px;color:#ffcf99;font:11px monospace}#jvPlayer .bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jvPlayer button{border:1px solid rgba(255,138,31,.5);background:none;color:#ffb066;border-radius:10px;padding:5px 9px}";
 document.head.appendChild(st);
@@ -2169,7 +2169,7 @@ window.askJarvis=async m=>{
 /* BACKGROUND MODE (Android APK): "background mode on" -> Jarvis keeps listening for "Jarvis ..." while the app is minimised */
 (()=>{
 const NP=()=>window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
-const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
+const say=t=>{addMessage(t,"bot");lastAIText=t;window.speak(t);setStatus("SYSTEM READY")};
 if(NP()){const sync=()=>{try{const t=localStorage.getItem("nx_token");if(t)NP().saveSession(t)}catch{}};sync();setInterval(sync,60000)}
 const ON=/^(?:start|turn on|enable|activate)\s+(?:the\s+)?background(?:\s+mode)?$|^background(?:\s+mode)?\s+(?:on|start|chalu)$/i;
 const OFF=/^(?:stop|turn off|disable)\s+(?:the\s+)?background(?:\s+mode)?$|^background(?:\s+mode)?\s+(?:off|stop|band)$/i;
@@ -2505,53 +2505,51 @@ const sv=ls("nx_accent");if(sv&&/^#[0-9a-f]{6}$/i.test(sv))accent(sv);
 </script>
 
 <script id="novex-elevenlabs-viraj">
-/* NOVEX JARVIS: ElevenLabs Viraj TTS. API key stays on Cloudflare Worker. */
+/* NOVEX JARVIS: Viraj voice via Cloudflare Worker -> ElevenLabs. */
 (()=>{
-  const endpoint=()=>String(typeof AI_ENDPOINT!=="undefined"?AI_ENDPOINT:"").replace(/\/?$/,"")+"/tts";
-  const nativeSpeak=window.speak ? window.speak.bind(window) : null;
+  const endpoint=()=>String(AI_ENDPOINT).replace(/\/?$/,"")+"/tts";
   let currentUrl=null,queueId=0;
-  const status=(s)=>{try{if(typeof setStatus==="function")setStatus(s)}catch{}};
-  const voiceState=(v)=>{for(const id of ["voiceMetric","liveVoice"]){const e=document.getElementById(id);if(e)e.textContent=v}};
+  const status=s=>{try{setStatus(s)}catch{}};
+  const voiceState=v=>{for(const id of ["voiceMetric","liveVoice"]){const e=document.getElementById(id);if(e)e.textContent=v}};
   function stopAudio(){
     queueId++;
     const a=window.nxTtsAudio;
     if(a){try{a.pause();a.removeAttribute("src");a.load()}catch{}}
     if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null}
+    document.body.classList.remove("ai-speaking");
   }
   async function speakWithViraj(text){
     const spoken=String(text||"").trim();if(!spoken)return;
-    stopAudio();
-    const myQueue=queueId;
+    stopAudio();const myQueue=queueId;
     try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch{}
     status("GENERATING VIRAJ VOICE...");voiceState("GENERATING");
     try{
       const headers={"Content-Type":"application/json"};
       const token=localStorage.getItem("nx_token");
       if(token)headers.Authorization="Bearer "+token;
-      const response=await fetch(endpoint(),{method:"POST",headers,body:JSON.stringify({text:spoken.slice(0,2000),language:(document.getElementById("lang")||{}).value||"en-IN"})});
-      if(!response.ok){let detail="";try{const j=await response.json();detail=j.error||j.response||""}catch{}throw new Error(detail||("TTS HTTP "+response.status))}
-      const blob=await response.blob();
-      if(myQueue!==queueId)return;
-      if(!blob.size)throw new Error("Empty audio response");
+      const response=await fetch(endpoint(),{method:"POST",headers,body:JSON.stringify({text:spoken.slice(0,2000)})});
+      if(!response.ok){let detail="";try{const j=await response.json();detail=j.error||j.response||j.details||""}catch{}throw new Error(detail||("TTS HTTP "+response.status))}
+      const type=response.headers.get("content-type")||"";
+      if(!type.includes("audio"))throw new Error("Worker did not return audio ("+type+")");
+      const blob=await response.blob();if(myQueue!==queueId)return;
+      if(!blob.size)throw new Error("ElevenLabs returned an empty audio file");
       currentUrl=URL.createObjectURL(blob);
       const audio=window.nxTtsAudio||new Audio();window.nxTtsAudio=audio;
       audio.onplay=()=>{status("JARVIS SPEAKING — VIRAJ");voiceState("VIRAJ ACTIVE");document.body.classList.add("ai-speaking")};
-      audio.onended=()=>{if(myQueue!==queueId)return;document.body.classList.remove("ai-speaking");status("SYSTEM READY");voiceState("READY");if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null}};
-      audio.onerror=()=>{document.body.classList.remove("ai-speaking");status("VOICE PLAYBACK ERROR");voiceState("ERROR")};
-      audio.src=currentUrl;audio.preload="auto";
-      await audio.play();
+      audio.onended=()=>{if(myQueue!==queueId)return;document.body.classList.remove("ai-speaking");status("SYSTEM READY");voiceState("VIRAJ READY");if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null}};
+      audio.onerror=()=>{if(myQueue!==queueId)return;document.body.classList.remove("ai-speaking");status("VIRAJ AUDIO PLAYBACK ERROR");voiceState("ERROR")};
+      audio.src=currentUrl;audio.preload="auto";await audio.play();
     }catch(err){
       if(myQueue!==queueId)return;
-      console.warn("ElevenLabs Viraj voice unavailable; using device voice.",err);
-      document.body.classList.remove("ai-speaking");
-      if(nativeSpeak){status("USING DEVICE VOICE");voiceState("FALLBACK");nativeSpeak(spoken)}
-      else{status("VOICE ERROR");voiceState("ERROR")}
+      console.error("NOVEX Viraj TTS error:",err);
+      status("VIRAJ VOICE ERROR: "+String(err.message||err).slice(0,90));voiceState("ERROR");
+      if(typeof addMessage==="function")addMessage("Viraj voice error: "+String(err.message||err)+". Check Worker deployment, Voice ID, API key and login.","bot");
     }
   }
   window.speak=speakWithViraj;
   window.nxStopVirajVoice=stopAudio;
   const stop=document.getElementById("stopBtn");
-  if(stop)stop.addEventListener("click",()=>{stopAudio();document.body.classList.remove("ai-speaking")});
+  if(stop)stop.addEventListener("click",stopAudio);
 })();
 </script>
 
