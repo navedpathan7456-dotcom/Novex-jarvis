@@ -1406,10 +1406,38 @@ function draw(ms){
 }
 requestAnimationFrame(draw);
 
-/* voice / text command: "hologram" opens the studio */
+/* VOICE CONTROL: open and operate the existing hologram studio */
 const prev=window.askJarvis;
 window.askJarvis=async m=>{
-  if(/hologram|होलोग्राम/i.test(String(m))){show("holo");const t="Hologram studio is ready, sir. Upload, drop or paste an image.";addMessage(t,"bot");speak(t);return}
+  const raw=String(m).trim(),t=raw.toLowerCase();
+  const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;speak(msg)};
+  const clickH=(selector)=>{show("holo");const b=holo.querySelector(selector);if(b)b.click();};
+  if(/^(?:open |show |start )?(?:the )?(?:hologram|holo)(?: studio)?$|^(?:होलोग्राम|होलोग्राम खोलो)$/i.test(raw)){
+    sayH("Hologram studio is ready. Upload an image, use the camera, or paste an image to turn it into a rotating hologram.");return;
+  }
+  if(/(?:hologram|holo).*(?:upload|image|photo)|(?:upload|choose).*(?:hologram|holo)/i.test(raw)){
+    show("holo");sayH("Choose an image from your phone. I will convert it into a hologram effect.");
+    setTimeout(()=>document.getElementById("jvF1").click(),180);return;
+  }
+  if(/(?:hologram|holo).*(?:camera|photo kheecho)|(?:camera|photo).*(?:hologram|holo)/i.test(raw)){
+    show("holo");sayH("Camera is ready. Capture or choose a photo to make its hologram effect.");
+    setTimeout(()=>document.getElementById("jvF2").click(),180);return;
+  }
+  if(/(?:hologram|holo).*(?:points|point mode)|(?:points|point mode).*(?:hologram|holo)/i.test(raw)){clickH('[data-m="points"]');sayH("Hologram point mode enabled.");return;}
+  if(/(?:hologram|holo).*(?:lines|line mode)|(?:lines|line mode).*(?:hologram|holo)/i.test(raw)){clickH('[data-m="lines"]');sayH("Hologram line mode enabled.");return;}
+  if(/(?:hologram|holo).*(?:gold|yellow)|(?:gold|yellow).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="gold"]');sayH("Gold hologram colour enabled.");return;}
+  if(/(?:hologram|holo).*(?:cyan|blue)|(?:cyan|blue).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="cyan"]');sayH("Cyan hologram colour enabled.");return;}
+  if(/(?:hologram|holo).*(?:original|natural colour)|(?:original|natural colour).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="orig"]');sayH("Original image colours enabled.");return;}
+  if(/(?:rotate|rotation|auto rotate).*(?:hologram|holo)|(?:hologram|holo).*(?:rotate|rotation)/i.test(raw)){
+    show("holo");const b=holo.querySelector('[data-a="auto"]');if(b&&!b.classList.contains("on"))b.click();sayH("Automatic hologram rotation enabled.");return;
+  }
+  if(/(?:stop|pause|disable).*(?:rotation|rotate).*(?:hologram|holo)|(?:hologram|holo).*(?:stop|pause).*(?:rotation|rotate)/i.test(raw)){
+    show("holo");const b=holo.querySelector('[data-a="auto"]');if(b&&b.classList.contains("on"))b.click();sayH("Hologram rotation paused. You can drag it manually.");return;
+  }
+  if(/(?:save|download).*(?:hologram|holo)|(?:hologram|holo).*(?:save|download)/i.test(raw)){clickH('[data-a="save"]');sayH("Hologram image export started.");return;}
+  if(/(?:make|create|generate|show).*(?:hologram|holo)|(?:hologram|holo).*(?:of|for)\s+.+/i.test(raw)){
+    sayH("I can currently turn an image or camera photo into a hologram effect. Please upload a picture of the object you want to display. Direct text-to-3D model generation is a future upgrade.");return;
+  }
   return prev(m);
 };
 })();
