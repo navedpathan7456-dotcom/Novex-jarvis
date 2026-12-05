@@ -1406,39 +1406,36 @@ function draw(ms){
 }
 requestAnimationFrame(draw);
 
-/* VOICE CONTROL: open and operate the existing hologram studio */
+/* NATURAL-LANGUAGE HOLOGRAM REQUESTS: no fixed command list */
 const prev=window.askJarvis;
 window.askJarvis=async m=>{
-  const raw=String(m).trim(),t=raw.toLowerCase();
-  const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;speak(msg)};
-  const clickH=(selector)=>{show("holo");const b=holo.querySelector(selector);if(b)b.click();};
-  if(/^(?:open |show |start )?(?:the )?(?:hologram|holo)(?: studio)?$|^(?:होलोग्राम|होलोग्राम खोलो)$/i.test(raw)){
-    sayH("Hologram studio is ready. Upload an image, use the camera, or paste an image to turn it into a rotating hologram.");return;
+  const raw=String(m||'').trim();
+  const low=raw.toLowerCase();
+  const holoIntent=/(hologram|holo|होलोग्राम|3d\s*(model|object)|3d मॉडल)/i.test(raw);
+  if(!holoIntent) return prev(m);
+
+  const sayH=(msg)=>{show("holo");addMessage(msg,"bot");lastAIText=msg;speak(msg);};
+  const objectName=(()=>{
+    const patterns=[
+      /(?:make|create|generate|show|display|build|render)\s+(?:me\s+)?(?:a\s+)?(.+?)\s+(?:hologram|holo)(?:\s+please)?[.!?]*$/i,
+      /(?:hologram|holo)\s+(?:of|for)\s+(.+?)[.!?]*$/i,
+      /(.+?)\s+(?:ka|ki|ke)\s+(?:hologram|holo)\s+(?:banao|dikhao|chahiye|banana hai)[.!?]*$/i,
+      /(?:banao|dikhao|dikhाओ)\s+(.+?)\s+ka\s+(?:hologram|holo)[.!?]*$/i
+    ];
+    for(const re of patterns){const hit=raw.match(re);if(hit&&hit[1])return hit[1].replace(/^(a|an|the)\s+/i,'').trim();}
+    return '';
+  })();
+
+  show("holo");
+  if(objectName){
+    sayH(`You asked for a hologram of ${objectName}. The current Hologram Studio can turn a photo of it into a hologram-style display, but it cannot yet create a brand-new 3D model from voice alone. Choose or capture a photo of ${objectName} to continue.`);
+    return;
   }
-  if(/(?:hologram|holo).*(?:upload|image|photo)|(?:upload|choose).*(?:hologram|holo)/i.test(raw)){
-    show("holo");sayH("Choose an image from your phone. I will convert it into a hologram effect.");
-    setTimeout(()=>document.getElementById("jvF1").click(),180);return;
+  if(/^(?:open|show|start)\s+(?:the\s+)?(?:hologram|holo)(?:\s+studio)?[.!?]*$/i.test(low) || /^(?:hologram|holo|होलोग्राम)(?:\s+खोलो)?[.!?]*$/i.test(low)){
+    sayH("Hologram Studio is open and ready. Tell me what object you want to display. For now, I can convert its photo into a hologram-style view.");
+    return;
   }
-  if(/(?:hologram|holo).*(?:camera|photo kheecho)|(?:camera|photo).*(?:hologram|holo)/i.test(raw)){
-    show("holo");sayH("Camera is ready. Capture or choose a photo to make its hologram effect.");
-    setTimeout(()=>document.getElementById("jvF2").click(),180);return;
-  }
-  if(/(?:hologram|holo).*(?:points|point mode)|(?:points|point mode).*(?:hologram|holo)/i.test(raw)){clickH('[data-m="points"]');sayH("Hologram point mode enabled.");return;}
-  if(/(?:hologram|holo).*(?:lines|line mode)|(?:lines|line mode).*(?:hologram|holo)/i.test(raw)){clickH('[data-m="lines"]');sayH("Hologram line mode enabled.");return;}
-  if(/(?:hologram|holo).*(?:gold|yellow)|(?:gold|yellow).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="gold"]');sayH("Gold hologram colour enabled.");return;}
-  if(/(?:hologram|holo).*(?:cyan|blue)|(?:cyan|blue).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="cyan"]');sayH("Cyan hologram colour enabled.");return;}
-  if(/(?:hologram|holo).*(?:original|natural colour)|(?:original|natural colour).*(?:hologram|holo)/i.test(raw)){clickH('[data-t="orig"]');sayH("Original image colours enabled.");return;}
-  if(/(?:rotate|rotation|auto rotate).*(?:hologram|holo)|(?:hologram|holo).*(?:rotate|rotation)/i.test(raw)){
-    show("holo");const b=holo.querySelector('[data-a="auto"]');if(b&&!b.classList.contains("on"))b.click();sayH("Automatic hologram rotation enabled.");return;
-  }
-  if(/(?:stop|pause|disable).*(?:rotation|rotate).*(?:hologram|holo)|(?:hologram|holo).*(?:stop|pause).*(?:rotation|rotate)/i.test(raw)){
-    show("holo");const b=holo.querySelector('[data-a="auto"]');if(b&&b.classList.contains("on"))b.click();sayH("Hologram rotation paused. You can drag it manually.");return;
-  }
-  if(/(?:save|download).*(?:hologram|holo)|(?:hologram|holo).*(?:save|download)/i.test(raw)){clickH('[data-a="save"]');sayH("Hologram image export started.");return;}
-  if(/(?:make|create|generate|show).*(?:hologram|holo)|(?:hologram|holo).*(?:of|for)\s+.+/i.test(raw)){
-    sayH("I can currently turn an image or camera photo into a hologram effect. Please upload a picture of the object you want to display. Direct text-to-3D model generation is a future upgrade.");return;
-  }
-  return prev(m);
+  sayH("I understood that you want a hologram. Tell me the object in your own words. The current studio can convert a photo into a hologram-style view; creating a brand-new 3D model directly from voice is not available yet.");
 };
 })();
 </script>
@@ -1742,7 +1739,7 @@ const sheet=mk("div","jvCmd",`<div id="jvCmdHd"><input id="jvCmdQ" placeholder="
 document.body.append(top,dock,sheet);
 $("jvCmdFt").append($("speakBtn"),$("stopBtn"),$("clearBtn"));
 const open=()=>sheet.classList.add("on"),close=()=>sheet.classList.remove("on");
-[["⌘ COMMANDS",open],["Weather",()=>run("weather")],["Time",()=>run("what time is it")],["Briefing",()=>run("morning briefing")],["Flashlight",()=>run("flashlight on")],["Notes",()=>run("show notes")],["Hologram",()=>run("hologram")]].forEach(([l,f])=>{const b=mk("button",null,l);b.onclick=f;q.append(b)});
+[["⌘ COMMANDS",open],["Weather",()=>run("weather")],["Time",()=>run("what time is it")],["Briefing",()=>run("morning briefing")],["Flashlight",()=>run("flashlight on")],["Notes",()=>run("show notes")]].forEach(([l,f])=>{const b=mk("button",null,l);b.onclick=f;q.append(b)});
 /* ---------- all commands ---------- */
 const CMDS=[
 ["BASICS","What time is it|what time is it","Today's date|what's the date","Weather|weather","Weather in…|weather in |1","Battery|battery","Morning briefing|morning briefing","System status|status","Help|help"],
@@ -1753,7 +1750,7 @@ const CMDS=[
 ["GOOGLE (after Connect)","Calendar today|calendar me aaj kya hai","Unread emails|mere unread emails batao","Add event…|calendar me event daal do |1","Draft email…|mail likho |1"],
 ["CALLS · MESSAGES","Call…|call |1","SMS…|sms |1","WhatsApp message…|whatsapp |1"],
 ["PHONE CONTROL (APK)","Flashlight on|flashlight on","Flashlight off|flashlight off","Volume up|volume up","Volume down|volume down","Volume 50|volume 50","Mute|mute","Brightness up|brightness up","Brightness down|brightness down","Do not disturb on|do not disturb on","Do not disturb off|do not disturb off","Wi-Fi panel|turn on wifi","Bluetooth|turn on bluetooth","Open app…|open |1","Go home|go home","Go back|go back","Recent apps|recent apps","Notifications|open notifications","Quick settings|quick settings","Screenshot|screenshot","Lock phone|lock phone","Scroll down|scroll down","Scroll up|scroll up","Tap…|tap |1","Type…|type |1","Read my screen|read my screen","Set alarm…|set alarm 7:30 am|1","Open camera|open camera","Vibrate|vibrate"],
-["SYSTEM","Open hologram studio|hologram","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep","Control check|control check","Stop video|close video","Background mode on|background mode on","Background mode off|background mode off"],
+["SYSTEM","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep","Control check|control check","Stop video|close video","Background mode on|background mode on","Background mode off|background mode off"],
 ["SETUP","Change voice|@VOICE","Voice speed|@SPEED","Connect Google|@CONNECT","Enable phone control|@CONTROL","Install app|@INSTALL","Logout|@LOGOUT"]
 ];
 const bd=$("jvCmdBd");
@@ -1895,5 +1892,81 @@ window.askJarvis=async m=>{
 };
 })();
 </script>
+
+<style id="novex-nexus-ui-3">
+:root{--cyan:#5df7ff;--blue:#438cff;--bg:#050914;--panel:rgba(9,18,37,.82);--border:rgba(93,247,255,.22);--text:#effaff;--muted:#91a9c4;--violet:#9d7bff;--mint:#53ffc7}
+*{ -webkit-tap-highlight-color:transparent }
+body{background:radial-gradient(ellipse at 50% 8%,rgba(29,105,190,.23),transparent 38%),radial-gradient(ellipse at 85% 70%,rgba(116,74,255,.10),transparent 36%),linear-gradient(145deg,#050914 0%,#07172b 52%,#030711 100%);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+body:before{opacity:.55;background-size:34px 34px;background-image:linear-gradient(rgba(93,247,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(93,247,255,.045) 1px,transparent 1px)}
+body:after{opacity:.07}
+header{padding:16px clamp(15px,3vw,38px);background:rgba(4,10,23,.82);border-bottom:1px solid rgba(93,247,255,.24);box-shadow:0 12px 36px #0007}
+.logo{font-size:clamp(18px,2.2vw,25px);letter-spacing:.22em;color:#e9fdff;text-shadow:0 0 16px #40dfff66;animation:none}
+.logo:before{content:"◈";display:inline-grid;place-items:center;width:31px;height:31px;margin-right:11px;border:1px solid #5df7ff80;border-radius:10px;color:var(--cyan);font-size:18px;box-shadow:inset 0 0 14px #00dfff22,0 0 16px #00dfff22}
+.logo:after{content:"NEXUS INTELLIGENCE SYSTEM";display:block;margin:4px 0 0 43px;color:#779ab7;font-size:8px;letter-spacing:.24em;text-shadow:none}
+.header-status{font-size:10px;letter-spacing:.16em;padding:9px 12px;border:1px solid #53ffc744;border-radius:30px;background:#53ffc70c;color:#a8ffe0}
+.layout{max-width:1500px;gap:clamp(12px,1.5vw,22px);padding:clamp(12px,2vw,24px)}
+.panel,.core-section{border:1px solid rgba(93,247,255,.17);border-radius:22px;background:linear-gradient(150deg,rgba(13,29,52,.91),rgba(5,12,26,.91));box-shadow:0 18px 50px #0005,inset 0 1px #ffffff0b,0 0 30px #168bff0a;backdrop-filter:blur(18px)}
+.panel{padding:clamp(15px,1.7vw,22px)}
+.panel-title{font-size:10px;font-weight:800;letter-spacing:.2em;color:#80eaff}
+.module{border:1px solid #75cfff20;border-radius:15px;background:linear-gradient(120deg,#1a477222,#0b1a2d77);padding:15px;transition:.25s}
+.module:hover{border-color:#5df7ff77;transform:translateY(-2px)}
+.module strong{font-size:10px;letter-spacing:.1em;color:#d8f8ff}
+.module small{font-size:11px;color:#8faac3}
+.core-section{padding:clamp(20px,3vw,36px) 14px 22px;border-radius:26px;background:radial-gradient(ellipse at 50% 35%,#0c315255,transparent 60%),linear-gradient(145deg,#0a1a30ed,#050c19ed)}
+.core{width:min(300px,66vw);height:min(300px,66vw);margin:8px auto 17px;filter:drop-shadow(0 0 25px #00dfff35)}
+.core-inner{box-shadow:0 0 28px var(--cyan),0 0 90px #168bff88,0 0 140px #8d69ff22}
+.core-label{font-size:12px;font-weight:800;letter-spacing:.32em;text-shadow:0 0 15px #00eaff77}
+.core-status{font-size:10px;letter-spacing:.17em;text-transform:uppercase}
+.core-readout{display:flex;justify-content:center;gap:clamp(12px,3vw,30px);font:9px ui-monospace,monospace;letter-spacing:.14em;color:#82a9c4;margin:0 auto 12px}
+.core-readout b{color:#9fffea}
+.metrics{gap:9px;margin-top:22px}
+.metric{border:1px solid #66dfff24;border-radius:15px;background:#0d2740a6;padding:13px 5px}
+.metric strong{font-size:14px;color:#9bf7ff}.metric span{font-size:9px;letter-spacing:.14em}
+.chat-panel{margin-top:16px;border-radius:22px}
+.chat{height:clamp(250px,36vh,430px);padding:10px}
+.message{border-radius:15px;padding:13px 15px;box-shadow:0 6px 18px #0002}
+.user{background:linear-gradient(120deg,#164d88aa,#233d77aa);border:1px solid #58aaff55}
+.bot{background:linear-gradient(120deg,#0b3444aa,#14223daa);border:1px solid #5df7ff30}
+.input-row{gap:9px;margin-top:14px}
+input,select,.jv-in{border-radius:13px!important;background:#07172a!important;border:1px solid #5df7ff38!important;color:#effaff!important}
+.btn,.chip{border-radius:13px!important;border:1px solid #65eaff45!important;background:linear-gradient(135deg,#123c5b99,#15284b99)!important;color:#bafaff!important;padding:11px 15px!important;font-weight:750;letter-spacing:.08em;transition:transform .2s,border-color .2s,box-shadow .2s}
+.btn:hover,.chip:hover{transform:translateY(-2px);border-color:#5df7ff!important;box-shadow:0 7px 22px #00cfff20}
+.btn.primary{background:linear-gradient(135deg,#087e9b,#245db4)!important;color:white!important;border-color:#68f5ff88!important}
+.btn.danger{color:#ffb2c0!important;border-color:#ff809055!important}
+.controls{gap:8px}
+.list{border-color:#8ddfff1b;font-size:11px}
+.list span:last-child{color:#8fffe0}
+.foot{padding:25px 15px 85px;color:#6686a4;letter-spacing:.2em}
+/* Premium app dock */
+#jvNav{left:50%;right:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100% - 24px));height:66px;padding:6px;gap:4px;border:1px solid #6feeff38;border-radius:22px;background:rgba(4,12,27,.91);box-shadow:0 12px 45px #0009,0 0 30px #168bff20;backdrop-filter:blur(24px)}
+#jvNav button{border-radius:16px;font:800 9px system-ui,sans-serif;letter-spacing:.1em;color:#7996b3;gap:2px}
+#jvNav button b{font-size:20px;line-height:1.1}
+#jvNav button.on{color:#bafaff;background:linear-gradient(145deg,#1b769344,#6a55c322);box-shadow:inset 0 0 0 1px #5df7ff44,0 0 18px #00dfff18;text-shadow:0 0 12px #00dfff88}
+#jvPage{inset:0 0 82px 0;padding:clamp(16px,3vw,32px);background:radial-gradient(ellipse at 50% 0%,#11365b,#050a16 70%);backdrop-filter:blur(16px)}
+.jv-h{font:800 clamp(19px,3vw,28px) system-ui,sans-serif;letter-spacing:.18em;color:#d9fbff;text-shadow:0 0 18px #00dfff55}
+.jv-s{font:10px system-ui,sans-serif;letter-spacing:.14em;color:#8eabc5}
+.jv-card{border:1px solid #73eaff30;border-radius:20px;background:linear-gradient(145deg,#102844cc,#081426dd);padding:17px;box-shadow:0 14px 32px #0003}
+.jv-grid{gap:12px}
+.jv-tile{border:1px solid #65dfff38;border-radius:17px;background:linear-gradient(145deg,#143b5b99,#111e3d99);color:#d9fbff;font:800 10px system-ui,sans-serif;letter-spacing:.12em;padding:22px 10px;transition:.2s}
+.jv-tile:hover{transform:translateY(-3px);border-color:#5df7ff;box-shadow:0 10px 25px #00dfff22}
+#jvHoloWrap{border:1px solid #66eaff55;border-radius:22px;box-shadow:inset 0 0 40px #00cfff10,0 12px 34px #0005}
+.jv-row .chip{font-size:10px}
+.jv-li{border-color:#70dfff24;font:12px system-ui,sans-serif}
+@media(max-width:900px){.layout{grid-template-columns:1fr 1.5fr}.right{grid-column:1/-1}.right-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+@media(max-width:700px){
+ body{padding-bottom:90px}.layout{display:flex;flex-direction:column;padding:12px;gap:13px}
+ header{padding:13px 15px}.logo{font-size:17px;letter-spacing:.14em}.logo:before{width:28px;height:28px;margin-right:8px}.logo:after{margin-left:36px;font-size:7px}.header-status{font-size:8px;padding:7px 9px}
+ .left{order:2}.center{order:1}.right{order:3}.left,.right,.center{width:100%}
+ .left{display:grid;grid-template-columns:1fr 1fr;gap:8px}.left>.panel-title{grid-column:1/-1;margin:0}.left .module{margin:0;padding:12px}.left .module strong{font-size:9px}.left .module small{font-size:10px}
+ .core-section{padding:18px 10px 16px}.core{width:min(260px,68vw);height:min(260px,68vw)}.core-readout{font-size:8px;gap:12px}
+ .metrics{gap:6px;margin-top:17px}.metric{padding:11px 3px}.metric strong{font-size:12px}.metric span{font-size:8px}
+ .chat-panel{margin-top:12px}.chat{height:260px}.input-row{display:grid;grid-template-columns:1fr auto}.input-row select{grid-column:1/-1;width:100%;max-width:none}.input-row input{width:100%;min-height:46px}.input-row .btn{min-width:68px}.controls .btn{min-width:0;padding:10px 7px!important;font-size:10px}
+ .right-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.right-grid .module{padding:11px}.right-grid .panel-title{font-size:9px}.foot{padding-bottom:16px}
+ #jvNav{height:62px;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 18px);border-radius:19px}#jvNav button{font-size:8px;letter-spacing:.05em}#jvNav button b{font-size:18px}
+ #jvPage{inset:0 0 78px 0;padding:16px 13px}.jv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+</style>
+
 </body>
 </html>
