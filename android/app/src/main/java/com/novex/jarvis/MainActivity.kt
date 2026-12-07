@@ -69,7 +69,8 @@ class MainActivity : Activity() {
             }
         }
         val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA,
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS)
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALL_LOG)
         if (PhoneBridge.AUTO_SEND) { perms.add(Manifest.permission.CALL_PHONE); perms.add(Manifest.permission.SEND_SMS) }
         requestPermissions(perms.toTypedArray(), 1)
         startBgIfAllowed()
