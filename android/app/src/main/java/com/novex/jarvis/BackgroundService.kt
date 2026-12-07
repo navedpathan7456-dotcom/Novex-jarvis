@@ -1,5 +1,10 @@
 package com.novex.jarvis
 
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.SpeechService
+import org.vosk.android.RecognitionListener as VoskListener
+import java.io.File
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +16,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -43,6 +49,7 @@ class BackgroundService : Service() {
         @Volatile var inst: BackgroundService? = null
         @Volatile var appForeground = false
         const val ENDPOINT = "https://wild-queen-d53d.navedpathan7456.workers.dev/"
+        const val USE_GRAMMAR = true // wake detector only listens for "jarvis"; set false if wake never triggers
         const val LANG = "en-IN" // speech recognition language (e.g. "hi-IN" for Hindi)
     }
 
@@ -54,6 +61,13 @@ class BackgroundService : Service() {
     private var armedUntil = 0L
     private var dot: View? = null
     private var wake: PowerManager.WakeLock? = null
+    private var tone: ToneGenerator? = null
+    private var vModel: Model? = null
+    private var vRec: Recognizer? = null
+    private var vSvc: SpeechService? = null
+    private var vLoading = false
+    private var wakeOn = false
+    private val wakeRe = Regex("\\b(jarvis|jarvish|jarwis|jarvas|jarvice|jervis)\\b|जार्?विस|जारविस|जरविस|जार्विश", RegexOption.IGNORE_CASE)
     private lateinit var pb: PhoneBridge
     private val am by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
@@ -64,6 +78,8 @@ class BackgroundService : Service() {
         inst = this
         pb = PhoneBridge(this, null)
         pb.trusted = true
+        tone = try { ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (_: Exception) { null }
+        initVosk()
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.setLanguage(Locale("en", "IN"))
@@ -78,7 +94,7 @@ class BackgroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == "STOP") { setOff(true); stopSelf(); return START_NOT_STICKY }
         val ch = "jarvis_bg"
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(ch, "Jarvis background mode", NotificationManager.IMPORTANCE_LOW))
@@ -103,20 +119,106 @@ class BackgroundService : Service() {
         return START_STICKY
     }
 
-    fun pause() { main.post { main.removeCallbacksAndMessages(null); try { sr?.cancel() } catch (_: Exception) {} } }
+    private fun setOff(v: Boolean) { getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putBoolean("bg_off", v).apply() }
+    /** Offline wake word with Vosk: model sits in assets/model-en, it only listens for "jarvis". Falls back to the old speech loop if the model is missing. */
+    private fun initVosk() {
+        vLoading = true
+        Thread {
+            var m: Model? = null
+            try {
+                val dir = File(filesDir, "vosk-model")
+                if (!File(dir, "am/final.mdl").exists()) { dir.deleteRecursively(); copyAssets("model-en", dir) }
+                m = Model(dir.absolutePath)
+            } catch (e: Throwable) { m = null }
+            main.post { vModel = m; vLoading = false; if (running) listenSoon(100) }
+        }.start()
+    }
+
+    private fun copyAssets(src: String, dst: File) {
+        val list = assets.list(src) ?: return
+        if (list.isEmpty()) {
+            try {
+                dst.parentFile?.mkdirs()
+                assets.open(src).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+            } catch (_: java.io.IOException) {}
+        } else {
+            dst.mkdirs()
+            for (n in list) copyAssets("$src/$n", File(dst, n))
+        }
+    }
+
+    private fun wakeHit(h: String) = Regex("jarvis|jarvish|jervis|jar vis", RegexOption.IGNORE_CASE).containsMatchIn(h)
+
+    private fun startWake() {
+        val m = vModel ?: return
+        if (!running || speaking || appForeground || wakeOn) return
+        try {
+            val rec = if (USE_GRAMMAR) Recognizer(m, 16000f, "[\"jarvis\", \"hey jarvis\", \"[unk]\"]") else Recognizer(m, 16000f)
+            val svc = SpeechService(rec, 16000f)
+            vRec = rec
+            vSvc = svc
+            wakeOn = true
+            val ok = svc.startListening(object : VoskListener {
+                override fun onPartialResult(h: String?) { if (wakeOn && h != null && wakeHit(h)) onWake() }
+                override fun onResult(h: String?) { if (wakeOn && h != null && wakeHit(h)) onWake() }
+                override fun onFinalResult(h: String?) {}
+                override fun onError(e: Exception?) { stopWake(); listenSoon(2000) }
+                override fun onTimeout() {}
+            })
+            if (!ok) { stopWake(); listenSoon(2000) }
+        } catch (e: Exception) { stopWake(); listenSoon(2000) }
+    }
+
+    private fun stopWake() {
+        val s = vSvc
+        val r = vRec
+        wakeOn = false
+        vSvc = null
+        vRec = null
+        try { s?.stop() } catch (_: Exception) {}
+        try { s?.shutdown() } catch (_: Exception) {}
+        try { r?.close() } catch (_: Exception) {}
+    }
+
+    private fun onWake() {
+        if (!running || speaking || appForeground) return
+        stopWake()
+        beep()
+        main.postDelayed({ startListening(true) }, 250)
+    }
+
+    private fun handleCommand(raw: String) {
+        val t = raw.trim()
+        val m = wakeRe.find(t)
+        var cmd = t
+        if (m != null) {
+            val a = t.substring(m.range.last + 1).trim(' ', ',', '.', ':', '!', '-')
+            cmd = if (a.isNotEmpty()) a else t.substring(0, m.range.first).trim(' ', ',', '.', ':', '!', '-')
+        }
+        if (cmd.isBlank()) { listenSoon(200); return }
+        execute(cmd)
+    }
+
+    private fun beep() { try { tone?.startTone(ToneGenerator.TONE_PROP_ACK, 150) } catch (_: Exception) {} }
+
+    fun pause() { main.post { main.removeCallbacksAndMessages(null); stopWake(); try { sr?.cancel() } catch (_: Exception) {} } }
     fun resumeFromActivity() { main.post { listenSoon(600) } }
 
     private fun listenSoon(ms: Long) { main.postDelayed({ startListening() }, ms) }
 
-    private fun startListening() {
+    private fun startListening(commandOnly: Boolean = false) {
         if (!running || speaking || appForeground) return
+        if (!commandOnly) {
+            if (vLoading) { listenSoon(500); return }
+            if (vModel != null) { startWake(); return }
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("Speech recognition is not available on this phone."); return }
         try { sr?.destroy() } catch (_: Exception) {}
         sr = SpeechRecognizer.createSpeechRecognizer(this)
         sr?.setRecognitionListener(object : RecognitionListener {
             override fun onResults(b: Bundle?) {
                 val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                if (t.isBlank()) listenSoon(200) else handle(t)
+                if (t.isBlank()) listenSoon(200) else if (commandOnly) handleCommand(t) else handle(t)
             }
             override fun onError(e: Int) {
                 when (e) {
@@ -142,9 +244,10 @@ class BackgroundService : Service() {
 
     private fun handle(raw: String) {
         val t = raw.trim()
-        val m = Regex("\\b(jarvis|jarvish|jarwis|jarvas|jarvice)\\b", RegexOption.IGNORE_CASE).find(t)
+        val m = Regex("\\b(jarvis|jarvish|jarwis|jarvas|jarvice|jervis)\\b|जार्?विस|जारविस|जरविस|जार्विश", RegexOption.IGNORE_CASE).find(t)
         var cmd: String? = null
         if (m != null) {
+            beep()
             val after = t.substring(m.range.last + 1).trim(' ', ',', '.', ':', '!', '-')
             val before = t.substring(0, m.range.first).trim(' ', ',', '.', ':', '!', '-')
             cmd = if (after.isNotEmpty()) after else before.ifEmpty { null }
@@ -160,6 +263,7 @@ class BackgroundService : Service() {
     private fun execute(cmd: String) {
         val low = cmd.lowercase()
         if (Regex("^(stop listening|go to sleep|background band|so jao)").containsMatchIn(low)) {
+            setOff(true)
             say("Going to sleep, sir.")
             main.postDelayed({ stopSelf() }, 2500)
             return
@@ -255,6 +359,9 @@ class BackgroundService : Service() {
         main.removeCallbacksAndMessages(null)
         try { sr?.destroy() } catch (_: Exception) {}
         tts?.shutdown()
+        try { tone?.release() } catch (_: Exception) {}
+        stopWake()
+        try { vModel?.close() } catch (_: Exception) {}
         muteBeeps(false)
         hideDot()
         try { wake?.release() } catch (_: Exception) {}

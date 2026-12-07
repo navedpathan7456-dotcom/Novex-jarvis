@@ -38,6 +38,8 @@ object Router {
         r("""^(pause|rok do)( music| song)?$""", "media_pause"),
         r("""^(resume|play music)$""", "media_play"),
         r("""^call (\+?\d[\d\s-]{7,14})""", "call", 1),
+        r("""^call (.+)$""", "call_name", 1),
+        r("""^(.+?) ko call (?:karo|kar do|lagao)$""", "call_name", 1),
         r("""^(?:play|youtube pe|youtube par)\s+(.+?)(?:\s+(?:on|in) youtube)?$""", "play_youtube", 1),
         r("""^(?:open|launch|kholo|khol) (.+?)(?: app)?$""", "open_app", 1)
     )
@@ -53,6 +55,12 @@ object Router {
         }
         Regex("""^(?:sms|text) (\+?\d[\d\s-]{7,14}) (.+)""", RegexOption.IGNORE_CASE).find(c)?.let {
             return "sms" to (it.groupValues[1] + "|" + it.groupValues[2])
+        }
+        Regex("""^(?:send (?:a )?(?:message|text|sms) to|message|text|sms)\s+(\D.*?)\s+(?:saying|that|ki|bolo)\s+(.+)$""", RegexOption.IGNORE_CASE).find(c)?.let {
+            return "sms_name" to (it.groupValues[1] + "|" + it.groupValues[2])
+        }
+        Regex("""^(?:message|text|sms)\s+(\S+)\s+(.+)$""", RegexOption.IGNORE_CASE).find(c)?.let {
+            return "sms_name" to (it.groupValues[1] + "|" + it.groupValues[2])
         }
         for (x in rules) {
             val m = x.re.find(c) ?: continue

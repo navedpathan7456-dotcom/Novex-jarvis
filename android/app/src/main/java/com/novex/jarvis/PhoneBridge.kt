@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -30,7 +31,7 @@ import org.json.JSONObject
 class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     companion object {
         /** false = Jarvis only opens the dialer / SMS composer and YOU tap send (safer). true = calls and sends directly. */
-        const val AUTO_SEND = false
+        const val AUTO_SEND = true
     }
 
     @Volatile var trusted = false
@@ -67,6 +68,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
             return "ERROR: Allow Display over other apps for NOVEX Jarvis, then say background mode on again."
         }
+        ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putBoolean("bg_off", false).apply()
         ctx.startForegroundService(Intent(ctx, BackgroundService::class.java))
         return "OK: Background mode is on. Minimise the app and say Jarvis, then your command."
     }
@@ -113,6 +115,32 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         return "OK: $ok"
     }
+
+    private fun findContact(name: String): Pair<String, String>? {
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        val q = name.trim()
+        if (q.isEmpty()) return null
+        ctx.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?", arrayOf("%" + q + "%"), null
+        )?.use { c ->
+            var best: Pair<String, String>? = null
+            while (c.moveToNext()) {
+                val n = c.getString(0) ?: continue
+                val num = c.getString(1) ?: continue
+                if (n.equals(q, ignoreCase = true)) return n to num
+                if (best == null) best = n to num
+            }
+            return best
+        }
+        return null
+    }
+
+    private fun noContact(name: String): String =
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
+            "ERROR: Allow the Contacts permission for NOVEX Jarvis first."
+        else "ERROR: I could not find $name in your contacts."
 
     fun exec(a: String, arg: String): String {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -198,6 +226,24 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
                 }
                 launch(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$n")).putExtra("sms_body", p[1]))
                 return "OK: Message ready for $n. Tap send."
+            }
+            "call_name" -> {
+                val digits = arg.replace(Regex("[^\\d+]"), "")
+                if (digits.length >= 7) return exec("call", digits)
+                val c = findContact(arg) ?: return noContact(arg)
+                val out = exec("call", c.second)
+                return if (out.startsWith("OK")) "OK: Calling " + c.first else out
+            }
+            "sms_name" -> {
+                val p = arg.split("|", limit = 2)
+                if (p.size < 2) return "ERROR: I need a name and a message"
+                val digits = p[0].replace(Regex("[^\\d+]"), "")
+                val num: String
+                val label: String
+                if (digits.length >= 7) { num = digits; label = digits }
+                else { val c = findContact(p[0]) ?: return noContact(p[0]); num = c.second; label = c.first }
+                val out = exec("sms", num + "|" + p[1])
+                return if (out.startsWith("OK: Message sent")) "OK: Message sent to " + label else out
             }
             "alarm" -> {
                 val p = arg.split(":")

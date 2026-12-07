@@ -2,7 +2,10 @@ package com.novex.jarvis
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
@@ -66,10 +69,29 @@ class MainActivity : Activity() {
             }
         }
         val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA,
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS)
         if (PhoneBridge.AUTO_SEND) { perms.add(Manifest.permission.CALL_PHONE); perms.add(Manifest.permission.SEND_SMS) }
         requestPermissions(perms.toTypedArray(), 1)
+        startBgIfAllowed()
         web.loadUrl(HOME)
+    }
+
+    private fun startBgIfAllowed() {
+        val sp = getSharedPreferences("novex", Context.MODE_PRIVATE)
+        if (sp.getBoolean("bg_off", false)) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (BackgroundService.inst == null) {
+            try { startForegroundService(Intent(this, BackgroundService::class.java)) } catch (_: Exception) {}
+        }
+        if (!Settings.canDrawOverlays(this) && !sp.getBoolean("ov_asked", false)) {
+            sp.edit().putBoolean("ov_asked", true).apply()
+            try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) } catch (_: Exception) {}
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        startBgIfAllowed()
     }
 
     override fun onResume() {
