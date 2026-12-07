@@ -17,6 +17,14 @@ jobs:
           gradle-version: "8.7"
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Download Vosk wake-word model
+        run: |
+          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q model.zip
+          mkdir -p android/app/src/main/assets
+          rm -rf android/app/src/main/assets/model-en
+          mv vosk-model-small-en-us-0.15 android/app/src/main/assets/model-en
+          test -f android/app/src/main/assets/model-en/am/final.mdl
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
         working-directory: android
