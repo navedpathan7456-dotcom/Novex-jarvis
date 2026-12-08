@@ -1282,7 +1282,7 @@ const pg=document.getElementById("jvPage"),nav=document.getElementById("jvNav"),
 const gj=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}},sj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mkp=h=>{const d=document.createElement("div");d.style.display="none";d.innerHTML=h;pg.appendChild(d);return d};
-const chip=t=>[...document.querySelectorAll(".chip")].find(b=>b.textContent===t);
+const chip=t=>[...document.querySelectorAll(".chip")].find(b=>b.textContent===t&&!b.closest("#jvPage"));
 const say=cmd=>{show("home");addMessage(cmd,"user");askJarvis(cmd)};
 
 /* ---------- pages ---------- */
@@ -1353,6 +1353,7 @@ set.onclick=e=>{
     document.body.dataset.core=b.dataset.core;sj("novex_core",b.dataset.core);if(window.jvSetCore)window.jvSetCore(b.dataset.core);
     set.querySelectorAll("[data-core]").forEach(x=>x.classList.toggle("on",x===b));
   }
+  if(b.dataset.s==="CONNECT GOOGLE"){window.jvGoogle();return}
   if(b.dataset.s){const c=chip(b.dataset.s);if(c)c.click();else addMessage("Option unavailable.","bot")}
   const a=b.dataset.x;
   if(a==="clear")$("clearBtn").click();
@@ -1959,7 +1960,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 (()=>{
 const mk=(t,id,h)=>{const e=document.createElement(t);if(id)e.id=id;if(h!=null)e.innerHTML=h;return e};
 const run=t=>{addMessage(t,"user");askJarvis(t)};
-const clickChip=re=>{const b=[...document.querySelectorAll(".chip")].find(x=>re.test(x.textContent));if(b)b.click();else addMessage("That option is not available here.","bot")};
+const clickChip=re=>{const b=[...document.querySelectorAll(".chip")].find(x=>re.test(x.textContent)&&!x.closest("#jvPage,#jvCmd"));if(b)b.click();else addMessage("That option is not available here.","bot")};
 /* ---------- layout ---------- */
 const top=mk("div","jvTop","<b><i class=\"lg\"></i><span>JARVIS<small>NOVEX AI ASSISTANT</small></span></b>");top.append($("status"),$("lang"));
 const sty=mk("button","jvSty","◐");top.append(sty);
@@ -1982,7 +1983,7 @@ const CMDS=[
 ["CALLS · MESSAGES","Call…|call |1","SMS…|sms |1","WhatsApp message…|whatsapp |1"],
 ["PHONE CONTROL (APK)","Flashlight on|flashlight on","Flashlight off|flashlight off","Volume up|volume up","Volume down|volume down","Volume 50|volume 50","Mute|mute","Brightness up|brightness up","Brightness down|brightness down","Do not disturb on|do not disturb on","Do not disturb off|do not disturb off","Wi-Fi panel|turn on wifi","Bluetooth|turn on bluetooth","Open app…|open |1","Go home|go home","Go back|go back","Recent apps|recent apps","Notifications|open notifications","Quick settings|quick settings","Screenshot|screenshot","Lock phone|lock phone","Scroll down|scroll down","Scroll up|scroll up","Tap…|tap |1","Type…|type |1","Read my screen|read my screen","Set alarm…|set alarm 7:30 am|1","Open camera|open camera","Vibrate|vibrate"],
 ["SYSTEM","Hindi mode|switch to hindi","English mode|switch to english","Share this|share this","Copy that|copy that","Fullscreen|fullscreen","Clear chat|clear chat","Go to sleep|go to sleep","Control check|control check","Stop video|close video","Background mode on|background mode on","Background mode off|background mode off"],
-["SETUP","Change voice|@VOICE","Voice speed|@SPEED","Connect Google|@CONNECT","Enable phone control|@CONTROL","Install app|@INSTALL","Logout|@LOGOUT"]
+["SETUP","Change voice|@VOICE","Voice speed|@SPEED","Connect Google|@CONNECT","Enable phone control|@CONTROL","Install app|@INSTALL","Logout|@LOGOUT","Live listening on|live mode on","Live listening off|live mode off","Voice test|voice test"]
 ];
 const bd=$("jvCmdBd");
 for(const [cat,...items] of CMDS){
@@ -1992,6 +1993,7 @@ for(const [cat,...items] of CMDS){
 }
 bd.onclick=e=>{
   const b=e.target.closest(".cb");if(!b)return;close();const c=b.dataset.c;
+  if(c==="@CONNECT"){window.jvGoogle();return}
   if(c[0]==="@"){const m={"@VOICE":/^VOICE$/,"@SPEED":/^SPEED$/,"@CONNECT":/CONNECT GOOGLE/,"@CONTROL":/CONTROL/,"@INSTALL":/INSTALL/,"@LOGOUT":/LOGOUT/}[c];clickChip(m);return}
   if(b.dataset.a){$("userInput").value=c;$("userInput").focus()}else run(c);
 };
@@ -2504,8 +2506,28 @@ const sv=ls("nx_accent");if(sv&&/^#[0-9a-f]{6}$/i.test(sv))accent(sv);
 </script>
 
 <script>
+/* ANDROID APK: use the phone's own text-to-speech as the fallback voice (the WebView voice is often silent) */
+(()=>{
+const n0=window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
+if(!n0||typeof n0.speak!=="function")return;
+const base=window.speak;
+const clean=t=>String(t).replace(/https?:\/\/\S+/g," link ").replace(/[*_#`~>|]/g," ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ").replace(/°C/g," degrees Celsius").replace(/%/g," percent").replace(/\s+/g," ").trim();
+window.speak=function(text){
+  const t=clean(text);if(!t)return;
+  try{window.NovexPhone.speak(t,$("lang").value)}catch{return base(text)}
+};
+window.onNativeTts=s=>{
+  if(s==="start")setStatus("JARVIS SPEAKING...");
+  else if(s==="end")setStatus("SYSTEM READY");
+  else{setStatus("SYSTEM READY");addMessage("This phone has no working text-to-speech engine. Opening its settings: choose Speech Services by Google and download the voice data.","bot");try{window.NovexPhone.openTtsSettings()}catch{}}
+};
+$("stopBtn").addEventListener("click",()=>{try{window.NovexPhone.stopSpeak()}catch{}});
+})();
+</script>
+<script>
 /* MY VOICE: Jarvis speaks in the owner's cloned voice (worker route /tts). Falls back to the device voice if the route is missing. */
 (()=>{
+const h32=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return (x>>>0).toString(36)+s.length};
 const old=window.speak,cache=new Map();let au=null,gen=0,off=0;
 const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/"),tok=()=>{try{return localStorage.getItem("nx_token")||""}catch{return""}};
 const stopAu=()=>{if(au){au.onended=null;au.pause();au=null;window.__nxAu=null}};
@@ -2516,16 +2538,93 @@ window.speak=async function(text){
   try{speechSynthesis.cancel()}catch{}
   try{
     let u=cache.get(t);
-    if(!u){const r=await fetch(EP()+"tts",{method:"POST",headers:{"Content-Type":"application/json","X-Nx-Token":tok()},body:JSON.stringify({text:t,lang:$("lang").value})});
-      if(!r.ok)throw new Error("tts "+r.status);const b=await r.blob();if(!/audio/.test(b.type))throw new Error("not audio");u=URL.createObjectURL(b);cache.set(t,u);if(cache.size>40)cache.delete(cache.keys().next().value)}
+    if(!u){
+      let b=null;const key=new Request("https://nx-voice.local/"+h32(t+"|"+$("lang").value));
+      try{const c=await caches.open("nx-voice");const hit=await c.match(key);if(hit)b=await hit.blob()}catch{}
+      if(!b){
+        const r=await fetch(EP()+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok()},body:JSON.stringify({text:t,lang:$("lang").value})});
+        if(!r.ok)throw new Error("tts "+r.status);b=await r.blob();if(!/audio/.test(b.type))throw new Error("not audio");
+        try{const c=await caches.open("nx-voice");await c.put(key,new Response(b,{headers:{"content-type":"audio/mpeg"}}))}catch{}
+      }
+      u=URL.createObjectURL(b);cache.set(t,u);if(cache.size>40)cache.delete(cache.keys().next().value)}
     if(id!==gen)return;
     au=new Audio(u);window.__nxAu=au;
     au.onplay=()=>{setStatus("JARVIS SPEAKING...");$("voiceMetric").textContent="ACTIVE";$("liveVoice").textContent="ACTIVE"};
     au.onended=()=>{window.__nxAu=null;setStatus("SYSTEM READY");$("voiceMetric").textContent="READY";$("liveVoice").textContent="READY"};
     await au.play();
-  }catch(e){if(id===gen){off=Date.now()+60000;old(text)}}
+  }catch(e){if(id===gen){off=Date.now()+(/429|501/.test(String(e&&e.message))?600000:15000);old(text)}}
 };
 $("stopBtn").addEventListener("click",()=>{gen++;stopAu()});
+})();
+</script>
+<script>
+/* When Jarvis says Google is not connected, show a one-tap CONNECT GOOGLE button inside the chat */
+(()=>{
+const oa=window.addMessage;
+window.addMessage=function(t,type){
+  oa.apply(this,arguments);
+  if(type==="bot"&&/google.*(not connected|isn.?t connected|reconnect)|connect google/i.test(String(t))){
+    const last=$("chat").lastChild;
+    if(last&&!last.querySelector("button")){const b=document.createElement("button");b.className="msg-link";b.textContent="CONNECT GOOGLE ↗";b.style.cssText="background:none;cursor:pointer";b.onclick=()=>window.jvGoogle();last.appendChild(b)}
+  }
+};
+})();
+</script>
+<script>
+/* LIVE LISTENING: tap the mic (or the orb) once and Jarvis keeps listening, pausing only while it speaks. Plus voice diagnostics. */
+(()=>{
+const NP=()=>window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()?window.NovexPhone:null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const cl=document.body.classList,busy=()=>cl.contains("ai-speaking")||cl.contains("ai-thinking")||(window.speechSynthesis&&speechSynthesis.speaking);
+const st=document.createElement("style");st.textContent="#micBtn.live{animation:jvp 1.2s infinite;box-shadow:0 0 0 3px rgba(255,210,150,.9),0 0 26px #ff8a1f!important}@keyframes jvp{50%{transform:scale(1.12)}}";document.head.appendChild(st);
+let live=false,listening=false,hold=0,rec=null;
+const mic=$("micBtn"),mark=()=>mic.classList.toggle("live",live);
+function submit(t){t=(t||"").trim();if(!t)return;hold=Date.now()+1800;addMessage(t,"user");askJarvis(t)}
+function listenOnce(){
+  if(!live||listening)return;
+  const n=NP();
+  if(n){listening=true;setStatus("LISTENING...");n.listen($("lang").value);return}
+  if(!SR){live=false;mark();addMessage("This browser has no speech recognition. Use Chrome or the Android app.","bot");return}
+  listening=true;setStatus("LISTENING...");
+  rec=new SR();rec.lang=$("lang").value;rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onresult=e=>submit(e.results[0][0].transcript);
+  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){live=false;mark();addMessage("Microphone permission was denied.","bot")}};
+  rec.onend=()=>{listening=false};
+  try{rec.start()}catch{listening=false}
+}
+window.onNativeSpeech=t=>{listening=false;if(t)submit(t);else hold=Date.now()+300};
+function toggle(){
+  live=!live;mark();
+  if(live){const wb=$("wakeBtn");if(wb&&wb.classList.contains("on"))wb.click();addMessage("Live listening is on. Just speak. Tap the mic or the orb again to stop.","bot");listenOnce()}
+  else{listening=false;try{rec&&rec.abort()}catch{}setStatus("SYSTEM READY");addMessage("Live listening is off.","bot")}
+}
+mic.onclick=toggle;
+setInterval(()=>{
+  if(!live)return;
+  if(busy()){hold=Math.max(hold,Date.now()+700);if(listening&&rec){try{rec.abort()}catch{}}return}
+  if(!listening&&Date.now()>hold)listenOnce();
+},500);
+/* voice diagnostics */
+function diag(){
+  const ss="speechSynthesis" in window,v=ss?speechSynthesis.getVoices():[];
+  addMessage("Voice check: speech engine "+(ss?"available":"MISSING")+", voices found: "+v.length+". Make sure the media volume is not muted.","bot");
+  if(!ss)return;
+  let ok=false;const u=new SpeechSynthesisUtterance("Voice test. Can you hear me, sir?");u.onstart=()=>{ok=true};
+  try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}
+  setTimeout(()=>{if(!ok)addMessage("Your phone did not start speaking. Install or enable a text-to-speech engine: Settings > Additional settings > Languages and input > Text-to-speech > choose Speech Services by Google (install it from the Play Store if missing), then download the English and Hindi voice data.","bot")},3000);
+}
+let calls=0,spoke=false,hinted=false;
+new MutationObserver(()=>{if(/SPEAKING/i.test($("status").textContent))spoke=true}).observe($("status"),{childList:true,characterData:true,subtree:true});
+const bs=window.speak;
+window.speak=function(){calls++;const r=bs.apply(this,arguments);setTimeout(()=>{if(!spoke&&!hinted&&calls>=2){hinted=true;addMessage("Jarvis cannot speak on this phone yet. Type 'voice test' to find out why.","bot")}},5000);return r};
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m).trim();
+  if(/^(stop listening|mic (off|band)|live (mode )?off|listening band)$/i.test(raw)){if(live)toggle();return}
+  if(/^(live (mode )?on|start listening|mic on)$/i.test(raw)){if(!live)toggle();return}
+  if(/^voice test$/i.test(raw)){diag();return}
+  return prev(m);
+};
 })();
 </script>
 </body>
