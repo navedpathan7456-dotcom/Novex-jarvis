@@ -2,7 +2,14 @@ package com.novex.jarvis
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
 import android.app.NotificationManager
+import android.graphics.Rect
+import android.content.pm.ResolveInfo
+import android.provider.CallLog
+import android.telecom.TelecomManager
+import java.text.SimpleDateFormat
+import java.util.Date
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -53,6 +60,25 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     fun run(action: String, arg: String): String {
         if (!trusted) return "ERROR: untrusted page"
         return try { exec(action, arg) } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    /** Page hands over the spoken sentence; returns the result text, or "" when this is not a phone command. */
+    @JavascriptInterface
+    fun route(text: String): String {
+        if (!trusted) return ""
+        val r = Router.route(text) ?: return ""
+        if (r.first == "play_youtube" || r.first == "open_or_play") return ""
+        return try { exec(r.first, r.second) } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    /** true (and the app opens) only when an installed app has exactly this name. */
+    @JavascriptInterface
+    fun openAppExact(name: String): Boolean {
+        if (!trusted) return false
+        val b = findApp(name, true) ?: return false
+        val li = ctx.packageManager.getLaunchIntentForPackage(b.activityInfo.packageName) ?: return false
+        launch(li)
+        return true
     }
 
     @JavascriptInterface
@@ -167,25 +193,107 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         return "OK: $ok"
     }
 
+    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val t = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = t
+            }
+        }
+        return d[b.length]
+    }
+
+    /** Finds a contact even when speech recognition spells the name slightly wrong. */
     private fun findContact(name: String): Pair<String, String>? {
         if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
-        val q = name.trim()
+        val q = norm(Router.cleanName(name))
         if (q.isEmpty()) return null
+        val qs = q.split(" ")
+        var best: Pair<String, String>? = null
+        var bestScore = 0
         ctx.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?", arrayOf("%" + q + "%"), null
+            null, null, null
         )?.use { c ->
-            var best: Pair<String, String>? = null
             while (c.moveToNext()) {
                 val n = c.getString(0) ?: continue
                 val num = c.getString(1) ?: continue
-                if (n.equals(q, ignoreCase = true)) return n to num
-                if (best == null) best = n to num
+                val nn = norm(n)
+                val ns = nn.split(" ")
+                val score = when {
+                    nn == q -> 100
+                    ns.contains(q) -> 92
+                    nn.startsWith(q) -> 88
+                    nn.contains(q) -> 80
+                    qs.all { w -> ns.any { x -> x == w || (w.length >= 4 && lev(x, w) <= (if (w.length >= 7) 2 else 1)) } } -> 70
+                    else -> 0
+                }
+                if (score > bestScore) { bestScore = score; best = n to num }
             }
-            return best
         }
-        return null
+        return best
+    }
+
+    private fun lookupName(num: String): String? {
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            ctx.contentResolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (e: Exception) { null }
+    }
+
+    private class CallRec(val name: String?, val number: String, val type: Int, val date: Long)
+
+    private fun recentCalls(limit: Int, missedOnly: Boolean): List<CallRec>? {
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return null
+        val out = ArrayList<CallRec>()
+        val sel = if (missedOnly) CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE else null
+        ctx.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE),
+            sel, null, CallLog.Calls.DATE + " DESC"
+        )?.use { c ->
+            while (c.moveToNext() && out.size < limit) {
+                val num = c.getString(0) ?: ""
+                if (num.isBlank()) continue
+                out.add(CallRec(c.getString(1), num, c.getInt(2), c.getLong(3)))
+            }
+        }
+        return out
+    }
+
+    private fun recLabel(r: CallRec): String =
+        r.name?.takeIf { it.isNotBlank() } ?: lookupName(r.number) ?: r.number.filter { it.isDigit() }.toList().joinToString(" ")
+
+    private fun typeWord(t: Int) = when (t) {
+        CallLog.Calls.INCOMING_TYPE -> "incoming"
+        CallLog.Calls.OUTGOING_TYPE -> "outgoing"
+        CallLog.Calls.MISSED_TYPE -> "missed"
+        CallLog.Calls.REJECTED_TYPE -> "rejected"
+        else -> "call"
+    }
+
+    private val noCallLog = "ERROR: Allow the Call log permission for NOVEX Jarvis in app settings first."
+
+    private fun findApp(q0: String, exactOnly: Boolean = false): ResolveInfo? {
+        val pm = ctx.packageManager
+        val alias = mapOf("insta" to "instagram", "yt" to "youtube", "fb" to "facebook", "whats app" to "whatsapp", "gpay" to "google pay", "chrome browser" to "chrome")
+        var q = q0.trim().lowercase()
+        q = alias[q] ?: q
+        if (q.isEmpty()) return null
+        val ri = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        fun lab(r: ResolveInfo) = r.loadLabel(pm).toString().lowercase()
+        fun sq(x: String) = x.replace(" ", "")
+        return ri.firstOrNull { lab(it) == q } ?: ri.firstOrNull { sq(lab(it)) == sq(q) }
+            ?: if (exactOnly) null else (ri.firstOrNull { lab(it).contains(q) } ?: ri.firstOrNull { sq(lab(it)).contains(sq(q)) })
     }
 
     private fun noContact(name: String): String =
@@ -242,14 +350,98 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             "bt_panel" -> { launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); return "OK: Opened Bluetooth settings." }
             "open_app" -> {
                 val pm = ctx.packageManager
-                val q = arg.trim().lowercase()
-                val ri = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                val best = ri.firstOrNull { it.loadLabel(pm).toString().lowercase() == q }
-                    ?: ri.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(q) }
-                    ?: return "ERROR: not found: $arg"
+                val best = findApp(arg) ?: return "ERROR: not found: $arg"
                 val li = pm.getLaunchIntentForPackage(best.activityInfo.packageName) ?: return "ERROR: cannot open that app"
                 launch(li)
                 return "OK: Opening " + best.loadLabel(pm)
+            }
+            "open_or_play" -> {
+                if (findApp(arg, true) != null) return exec("open_app", arg)
+                return "PLAY:" + arg
+            }
+            "open_floating" -> {
+                val pm = ctx.packageManager
+                val best = findApp(arg) ?: return "ERROR: not found: $arg"
+                val li = pm.getLaunchIntentForPackage(best.activityInfo.packageName) ?: return "ERROR: cannot open that app"
+                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                val dm = ctx.resources.displayMetrics
+                val w = dm.widthPixels
+                val h = dm.heightPixels
+                val opts = ActivityOptions.makeBasic()
+                opts.setLaunchBounds(Rect(w / 10, h / 6, w * 9 / 10, h * 2 / 3))
+                var freeform = false
+                try {
+                    ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(opts, 5)
+                    freeform = true
+                } catch (_: Throwable) {}
+                ctx.startActivity(li, opts.toBundle())
+                val nm = best.loadLabel(pm)
+                return if (freeform) "OK: Opening $nm in a floating window. If it opens full screen, your phone has freeform windows turned off in Developer options."
+                else "OK: Opened $nm. This phone does not allow a true floating window for apps, so it may be full screen or split screen."
+            }
+            "answer_call", "answer_talk" -> {
+                val bg = BackgroundService.inst
+                if (bg != null) return bg.answerByVoice(a == "answer_talk")
+                if (ctx.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED)
+                    return "ERROR: Allow the Phone permission for NOVEX Jarvis first."
+                (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).acceptRingingCall()
+                return "OK: Call picked up"
+            }
+            "reject_call" -> {
+                if (ctx.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED)
+                    return "ERROR: Allow the Phone permission for NOVEX Jarvis first."
+                @Suppress("DEPRECATION")
+                val ok = (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).endCall()
+                return if (ok) "OK: Call ended" else "ERROR: There is no call to end"
+            }
+            "who_calling" -> {
+                val who = BackgroundService.inst?.callerLabel()
+                    ?: return "ERROR: Turn on background mode so I can see incoming calls."
+                return if (who.isEmpty()) "OK: No call is ringing right now" else "OK: The call is from $who"
+            }
+            "call_last" -> {
+                val r = recentCalls(1, arg == "missed") ?: return noCallLog
+                val rec = r.firstOrNull() ?: return "ERROR: Your call log is empty"
+                val out = exec("call", rec.number)
+                return if (out.startsWith("OK")) "OK: Calling " + recLabel(rec) else out
+            }
+            "recent_calls" -> {
+                val r = recentCalls(3, arg == "missed") ?: return noCallLog
+                if (r.isEmpty()) return "ERROR: No recent calls found"
+                val f = SimpleDateFormat("h:mm a, d MMM", Locale.getDefault())
+                return "OK: " + r.joinToString(". ") { recLabel(it) + ", " + typeWord(it.type) + ", " + f.format(Date(it.date)) }
+            }
+            "truecaller" -> {
+                var num = arg
+                if (arg == "last") {
+                    val r = recentCalls(1, false) ?: return noCallLog
+                    num = r.firstOrNull()?.number ?: return "ERROR: Your call log is empty"
+                }
+                val d = num.replace(Regex("[^\\d+]"), "")
+                if (d.length < 7) return "ERROR: Tell me the full number"
+                val plain = d.removePrefix("+")
+                val intl = if (d.startsWith("+")) plain else if (plain.length == 10) "91$plain" else plain
+                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.truecaller.com/search/in/$intl"))
+                val tc = ctx.packageManager.getLaunchIntentForPackage("com.truecaller")
+                val s = acc
+                if (tc != null && s != null) {
+                    launch(tc)
+                    Thread.sleep(3000)
+                    var typed = false
+                    for (label in arrayOf("Search", "Search numbers", "Search for")) {
+                        if (s.tapText(label)) {
+                            Thread.sleep(1200)
+                            if (s.typeText(d)) { typed = true; break }
+                        }
+                    }
+                    if (typed) {
+                        Thread.sleep(3500)
+                        val t = s.screenText().take(250)
+                        return "OK: Searched $d on Truecaller. On screen: $t"
+                    }
+                }
+                launch(web)
+                return "OK: Opened Truecaller search for $d. " + (if (tc == null) "Truecaller app is not installed, so I used the website." else "Turn on accessibility control so I can type it in the app.")
             }
             "open_url" -> {
                 val u = Uri.parse(arg)
@@ -306,6 +498,21 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             "battery" -> {
                 val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
                 return "OK: Battery is at " + bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + " percent"
+            }
+            "seek_fwd", "seek_back" -> {
+                val s = acc ?: return needAcc()
+                val times = ((arg.toIntOrNull() ?: 10) / 10).coerceIn(1, 12)
+                val sz = s.screenSize() ?: return "ERROR: I cannot see the screen. Open the video first."
+                val w = sz.first.toFloat()
+                val h = sz.second.toFloat()
+                val y = if (w < h) w * 0.28f + h * 0.04f else h * 0.5f
+                val x = if (a == "seek_fwd") w * 0.85f else w * 0.15f
+                var ok = false
+                repeat(times) {
+                    if (s.doubleTap(x, y)) ok = true
+                    Thread.sleep(450)
+                }
+                return if (ok) "OK: " + (times * 10) + " seconds " + (if (a == "seek_fwd") "forward" else "back") else "ERROR: Android refused the tap"
             }
             "media_next" -> return media(KeyEvent.KEYCODE_MEDIA_NEXT, "Next track")
             "media_prev" -> return media(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Previous track")

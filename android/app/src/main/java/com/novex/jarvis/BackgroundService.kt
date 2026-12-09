@@ -88,6 +88,9 @@ class BackgroundService : Service() {
     private var callMsg = ""
     private var callTries = 0
     private var callHindi = true
+    private var ringing = false
+    private var callTalk = false
+    private var callTurns = 0
     private var csr: SpeechRecognizer? = null
     private val wakeRe = Regex("\\b(jarvis|jarvish|jarwis|jarvas|jarvice|jervis)\\b|जार्?विस|जारविस|जरविस|जार्विश", RegexOption.IGNORE_CASE)
     private lateinit var pb: PhoneBridge
@@ -251,6 +254,7 @@ class BackgroundService : Service() {
     private fun onPhoneState(st: String, num: String?) {
         when (st) {
             TelephonyManager.EXTRA_STATE_RINGING -> {
+                ringing = true
                 if (!num.isNullOrBlank()) callNum = num
                 if (ringTimer == null && !callMode && autoAnswerOn()) {
                     val r = Runnable { ringTimer = null; answerNow() }
@@ -259,10 +263,12 @@ class BackgroundService : Service() {
                 }
             }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                ringing = false
                 cancelRing()
                 if (autoAnswered && !callMode) startCallScript()
             }
             TelephonyManager.EXTRA_STATE_IDLE -> {
+                ringing = false
                 cancelRing()
                 if (autoAnswered || callMode) finishCall()
                 callNum = null
@@ -270,18 +276,36 @@ class BackgroundService : Service() {
         }
     }
 
-    private fun answerNow() {
-        if (checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) return
-        try {
+    private fun answerNow(): Boolean {
+        if (checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) return false
+        return try {
             autoAnswered = true
             (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).acceptRingingCall()
-        } catch (e: Exception) { autoAnswered = false }
+            true
+        } catch (e: Exception) { autoAnswered = false; false }
+    }
+
+    /** "Jarvis, call utha lo" (message mode) or "Jarvis, usse baat karo" (talk mode, up to a few turns with the AI). */
+    fun answerByVoice(talk: Boolean): String {
+        if (!ringing) return "ERROR: No call is ringing right now"
+        cancelRing()
+        callTalk = talk
+        return if (answerNow()) (if (talk) "OK: Picking up and talking to the caller" else "OK: Picking up and taking a message")
+        else "ERROR: Allow the Phone permission for NOVEX Jarvis first"
+    }
+
+    /** "" when nothing is ringing, otherwise the contact name or the number. */
+    fun callerLabel(): String {
+        if (!ringing) return ""
+        val n = callNum ?: return "an unknown number"
+        return lookupName(n) ?: n.filter { it.isDigit() }.toList().joinToString(" ")
     }
 
     private fun startCallScript() {
         callMode = true
         callMsg = ""
         callTries = 0
+        callTurns = 0
         stopWake()
         try { sr?.cancel() } catch (_: Exception) {}
         try {
@@ -312,7 +336,7 @@ class BackgroundService : Service() {
     private fun onCallSpeechDone(id: String) {
         if (!callMode) return
         when (id) {
-            "call_greet", "call_retry" -> listenCaller()
+            "call_greet", "call_retry", "call_reply" -> listenCaller()
             "call_bye" -> endCallNow()
         }
     }
@@ -328,8 +352,10 @@ class BackgroundService : Service() {
             override fun onResults(b: Bundle?) {
                 val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                 if (t.isBlank()) failTry() else {
-                    callMsg = t
-                    callSay("call_bye", if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI तक पहुँचा दूँगा। धन्यवाद।" else "Alright, I will pass your message to $OWNER. Thank you.")
+                    callMsg = if (callMsg.isEmpty()) t else "$callMsg | $t"
+                    callTries = 0
+                    if (callTalk && callTurns < 3) { callTurns++; callAi(t) }
+                    else callSay("call_bye", if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI तक पहुँचा दूँगा। धन्यवाद।" else "Alright, I will pass your message to $OWNER. Thank you.")
                 }
             }
             override fun onError(e: Int) { failTry() }
@@ -346,6 +372,24 @@ class BackgroundService : Service() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (callHindi) "hi-IN" else "en-IN")
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500)
         r.startListening(i)
+    }
+
+    private fun callAi(said: String) {
+        Thread {
+            val reply = try {
+                val lang = if (callHindi) "hi-IN" else "en-US"
+                val prompt = "You are Jarvis, $OWNER's AI phone assistant, talking to a caller on a live phone call because $OWNER cannot pick up. " +
+                    "Reply in one or two short spoken sentences in the caller's language, no lists, no emojis. If they leave a message, say you will pass it on. The caller said: " + said
+                val ctx = JSONObject().put("now", Date().toString()).put("timezone", TimeZone.getDefault().id)
+                val (code, body) = post("", JSONObject().put("message", prompt).put("language", lang).put("context", ctx))
+                if (code >= 400) "" else JSONObject(body).optString("response", "")
+            } catch (e: Exception) { "" }
+            main.post {
+                if (!callMode) return@post
+                if (reply.isBlank()) callSay("call_bye", if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI तक पहुँचा दूँगा। धन्यवाद।" else "Alright, I will pass your message to $OWNER. Thank you.")
+                else callSay("call_reply", reply.take(250))
+            }
+        }.start()
     }
 
     private fun byeFail() = if (callHindi) "कोई बात नहीं, कृपया थोड़ी देर बाद फिर से कॉल कीजिए। धन्यवाद।" else "No problem, please call again later. Thank you."
@@ -377,6 +421,8 @@ class BackgroundService : Service() {
         tts?.setLanguage(Locale("en", "IN"))
         autoAnswered = false
         callMode = false
+        callTalk = false
+        callTurns = 0
         callMsg = ""
         if (wasAuto) postCallNote(number, msg)
         listenSoon(800)
@@ -483,7 +529,8 @@ class BackgroundService : Service() {
         val r = Router.route(cmd)
         if (r == null) { askAi(cmd); return }
         Thread {
-            val out = if (r.first == "play_youtube") playYoutube(r.second) else pb.exec(r.first, r.second)
+            var out = if (r.first == "play_youtube") playYoutube(r.second) else pb.exec(r.first, r.second)
+            if (out.startsWith("PLAY:")) out = playYoutube(out.removePrefix("PLAY:"))
             main.post { say(out.removePrefix("OK: ").removePrefix("ERROR: ").take(300)) }
         }.start()
     }
@@ -509,10 +556,13 @@ class BackgroundService : Service() {
             if (code == 401) return "ERROR: Please open the app and log in again."
             val j = JSONObject(body)
             val id = j.optString("id")
-            if (id.isEmpty()) return "ERROR: I could not find that video."
+            if (id.isEmpty()) throw Exception("no id")
             pb.exec("open_url", "https://www.youtube.com/watch?v=$id")
             "OK: Playing " + j.optString("title", q)
-        } catch (e: Exception) { "ERROR: I could not reach YouTube." }
+        } catch (e: Exception) {
+            pb.exec("open_url", "https://www.youtube.com/results?search_query=" + Uri.encode(q))
+            "OK: Opened YouTube search for $q"
+        }
     }
 
     private fun askAi(cmd: String) {

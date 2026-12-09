@@ -1,6 +1,9 @@
 package com.novex.jarvis
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
 import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -13,6 +16,25 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { inst = null; return super.onUnbind(intent) }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
+
+    /** Two quick taps at one spot. On the YouTube player, left side = back 10 s, right side = forward 10 s. */
+    fun doubleTap(x: Float, y: Float): Boolean {
+        val p = Path()
+        p.moveTo(x, y)
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(p, 0, 40))
+            .addStroke(GestureDescription.StrokeDescription(p, 140, 40))
+            .build()
+        return dispatchGesture(g, null, null)
+    }
+
+    /** Width and height of the window on screen right now (follows rotation). */
+    fun screenSize(): Pair<Int, Int>? {
+        val root = rootInActiveWindow ?: return null
+        val r = Rect()
+        root.getBoundsInScreen(r)
+        return if (r.width() > 0 && r.height() > 0) Pair(r.width(), r.height()) else null
+    }
 
     fun tapText(t: String): Boolean {
         val root = rootInActiveWindow ?: return false
