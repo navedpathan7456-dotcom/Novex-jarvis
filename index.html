@@ -1743,40 +1743,13 @@ if(h){
 const NP=window.NovexPhone;if(!NP||!NP.available||!NP.available())return;
 const prev=window.askJarvis;
 const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
-const M=[
- [/\bunmute\b/i,"unmute"],
- [/(flash ?light|torch).*\b(off|band)\b|\b(off|band)\b.*(flash ?light|torch)/i,"torch_off"],
- [/flash ?light|torch|टॉर्च/i,"torch_on"],
- [/volume (?:to |set to |at )?(\d{1,3})/i,"set_volume",1],
- [/volume.*(up|badha|zyada|increase)/i,"vol_up"],[/volume.*(down|kam|ghata|decrease)/i,"vol_down"],[/\bmute\b|silent mode/i,"mute"],
- [/brightness (?:to |set to |at )?(\d{1,3})/i,"set_brightness",1],
- [/brightness.*(up|badha|zyada|increase)/i,"bright_up"],[/brightness.*(down|kam|decrease)/i,"bright_down"],
- [/(do not disturb|dnd).*\b(off|band)\b/i,"dnd_off"],[/(do not disturb|dnd)/i,"dnd_on"],
- [/^(?=.*\b(on|off|chalu|band|turn|settings)\b).*wi-?fi/i,"wifi_panel"],[/^(?=.*\b(on|off|chalu|band|turn|settings)\b).*bluetooth/i,"bt_panel"],
- [/lock (the )?(phone|screen)|phone lock/i,"lock"],[/screenshot/i,"screenshot"],
- [/^(go )?home( screen)?$|go home/i,"home"],[/^go back$|peeche jao/i,"back"],[/recent apps|^recents$/i,"recents"],
- [/(open|show|kholo).*notification/i,"notifications"],[/quick settings/i,"quick_settings"],
- [/scroll down|neeche scroll/i,"scroll_down"],[/scroll up|upar scroll/i,"scroll_up"],
- [/^(?:tap|click|press) (?:on )?(.+)$/i,"tap_text",1],[/^type (.+)$/i,"type_text",1],
- [/read (my |the )?screen|screen (par|pe) kya hai/i,"read_screen"],
- [/\bbattery\b/i,"battery"],
- [/(next|agla) (song|track|gaana)/i,"media_next"],[/(previous|pichla) (song|track|gaana)/i,"media_prev"],[/^(pause|rok do)( music| song)?$/i,"media_pause"],[/^(resume|play music|gaana chalao)$/i,"media_play"],
- [/^call (\+?\d[\d\s-]{7,14})/i,"call",1],
- [/^(?:sms|text) (\+?\d[\d\s-]{7,14}) (.+)/i,"sms"],
- [/set (?:an )?alarm (?:for |at )?(\d{1,2})(?::(\d{2}))? ?(am|pm)?/i,"alarm"],
- [/^(?:open|launch|kholo|khol) (.+?)(?: app| kholo)?$/i,"open_app",1]
-];
+const SKIP_OPEN=/^(?:open|launch|kholo|khol)\s+(hologram|camera|notes?|memory|settings|apps?|home|briefing)$/i;
 window.askJarvis=async m=>{
   const raw=String(m).trim();
-  for(const [re,act,i] of M){
-    const r=raw.match(re);if(!r)continue;
-    let arg=i?(r[i]||""):"";
-    if(act==="alarm"){let h=+r[1];const mi=+(r[2]||0);if(/pm/i.test(r[3]||"")&&h<12)h+=12;if(/am/i.test(r[3]||"")&&h===12)h=0;arg=h+":"+mi}
-    if(act==="sms")arg=r[1]+"|"+r[2];
-    if(act==="open_app"&&/^(hologram|camera|notes?|memory|settings|apps?|home|briefing)$/i.test(arg.trim()))break;
-    const out=String(NP.run(act,arg));
-    if(act==="open_app"&&/not found/i.test(out))break;
-    say(out.replace(/^(OK|ERROR): ?/,""));return;
+  if(!SKIP_OPEN.test(raw)){
+    let out="";
+    try{out=String(NP.route(raw)||"")}catch{out=""}
+    if(out&&!(/^ERROR: not found/i.test(out)&&/^(?:open|launch|kholo|khol)\s/i.test(raw))){say(out.replace(/^(OK|ERROR): ?/,""));return}
   }
   return prev(m);
 };
@@ -2153,15 +2126,21 @@ async function playYT(q){
 const prev=window.askJarvis;
 window.askJarvis=async m=>{
   const raw=String(m).trim();let r;
-  if(/^(pause (the )?video|video (pause|roko)|video rok do)$/i.test(raw)){ctl("pauseVideo");return}
-  if(/^(resume (the )?video|play (the )?video|video chalao)$/i.test(raw)){ctl("playVideo");return}
-  if(/^(stop|close|hide) (the )?(video|player)|^video band( karo)?$/i.test(raw)){closeP();return}
+  if(pl&&/^(pause (the )?video|video (pause|roko)|video rok do)$/i.test(raw)){ctl("pauseVideo");return}
+  if(pl&&/^(resume (the )?video|play (the )?video|video chalao)$/i.test(raw)){ctl("playVideo");return}
+  if(pl&&/^(stop|close|hide) (the )?(video|player)|^video band( karo)?$/i.test(raw)){closeP();return}
   if(/^(control|phone) (check|status|test)$|^debug phone$/i.test(raw)){
     const n=NP();
     say(!n?"You are in a browser or the installed web app. Phone control such as flashlight, volume, apps, screenshot and tapping works only inside the NOVEX Jarvis Android APK. Install the APK, then say control check again.":n.accessibilityOn()?"Android app detected and accessibility control is on. Everything is ready.":"Android app detected, but accessibility control is off. Open Settings, then Accessibility, and turn on NOVEX Jarvis. Home, back, tap and screenshot need it.");
     return;
   }
-  if(((r=raw.match(/^(?:play|youtube pe|youtube par|youtube me)\s+(.+?)(?:\s+(?:on|in|par|pe|me) youtube)?$/i))||(r=raw.match(/^(.+?)\s+(?:chalao|bajao|laga do|lagao|play karo)$/i)))&&!/^(music|song|songs|video|the music)$/i.test(r[1].trim())){await playYT(r[1].trim());return}
+  const VERB="chalao|chalo|chala do|chalado|chalana|bajao|baja do|bajado|laga do|lagao|lagado|play karo|play kar do|dikhao|dikha do";
+  const clean=q=>q.replace(new RegExp("\\s+(?:on|in|par|pe|me|mein)\\s+youtube$","i"),"").replace(new RegExp("\\s+(?:"+VERB+"|sunao|suna do)$","i"),"").replace(/\s+(?:ka|ke|ki)\s+(?:video|videos|song|gaana|gana)$/i,"").replace(/\s+videos?$/i,"").trim();
+  const JUNK=/^(music|song|songs|video|the music|gaana|gana)$/i,BAD=/^(wi-?fi|bluetooth|flash ?light|torch|volume|brightness|hotspot|dnd|screen|do not disturb)\b/i;
+  if(/\b(floating|float|pop ?up)\b/i.test(raw))return prev(m);
+  if(r=raw.match(/^(?:play|youtube pe|youtube par|youtube pr|youtube me|youtube mein)\s+(.+)$/i)){const q=clean(r[1]);if(q&&!JUNK.test(q)){await playYT(q);return}}
+  if(r=raw.match(new RegExp("^(\\S+\\s+\\S.*?)\\s+(?:"+VERB+")$","i"))){const q=clean(r[1]);if(q&&!JUNK.test(q)&&!BAD.test(q)){await playYT(q);return}}
+  if(r=raw.match(new RegExp("^(\\S+)\\s+(?:"+VERB+")$","i"))){const q=r[1].trim(),n=NP();if(n&&n.openAppExact&&n.openAppExact(q)){say("Opening "+q+".");return}if(!JUNK.test(q)&&!BAD.test(q)){await playYT(q);return}}
   return prev(m);
 };
 })();
