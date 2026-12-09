@@ -2605,7 +2605,16 @@ setInterval(()=>{
   if(!listening&&Date.now()>hold)listenOnce();
 },500);
 /* voice diagnostics */
-function diag(){
+async function diagEleven(){
+  try{
+    const r=await fetch(AI_ENDPOINT.replace(/\/?$/,"/")+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:JSON.stringify({text:"Voice test. Can you hear me, sir?",lang:"en-US"})});
+    const names={401:"login expired, please log in again",429:"limit reached (too many requests, or the monthly characters are used up)",501:"NOT SET UP: add ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in the Cloudflare worker, then Deploy",502:"ElevenLabs rejected the request (check the key, the voice id, or your plan)"};
+    if(!r.ok){let e="";try{const j=await r.json();e=(j.error||"")+(j.details?" "+String(j.details).slice(0,240):"")}catch{}addMessage("ElevenLabs voice: "+(names[r.status]||"error "+r.status)+(e?" ["+e+"]":""),"bot");return}
+    addMessage("ElevenLabs voice: WORKING. Playing a test line now.","bot");
+    const b=await r.blob();new Audio(URL.createObjectURL(b)).play().catch(()=>addMessage("The audio was created but the phone blocked playback. Tap the screen once and try again.","bot"));
+  }catch(e){addMessage("ElevenLabs voice: could not reach the worker ("+e.message+").","bot")}
+}
+function diag(){diagEleven();
   const ss="speechSynthesis" in window,v=ss?speechSynthesis.getVoices():[];
   addMessage("Voice check: speech engine "+(ss?"available":"MISSING")+", voices found: "+v.length+". Make sure the media volume is not muted.","bot");
   if(!ss)return;
