@@ -488,7 +488,8 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             "call_name" -> {
                 val digits = arg.replace(Regex("[^\\d+]"), "")
                 if (digits.length >= 7) return exec("call", digits)
-                val c = findContact(arg) ?: return noContact(arg)
+                val c = arg.split("|").map { it.trim() }.filter { it.isNotEmpty() }.firstNotNullOfOrNull { findContact(it) }
+                    ?: return noContact(arg.substringBefore("|"))
                 val out = exec("call", c.second)
                 return if (out.startsWith("OK")) "OK: Calling " + c.first else out
             }
