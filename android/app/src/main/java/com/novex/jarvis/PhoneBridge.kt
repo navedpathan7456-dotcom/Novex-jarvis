@@ -66,9 +66,24 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     @JavascriptInterface
     fun route(text: String): String {
         if (!trusted) return ""
-        val r = Router.route(text) ?: return ""
-        if (r.first == "play_youtube" || r.first == "open_or_play") return ""
+        val fast = Router.route(text)
+        val r = fast ?: Understand.parse(ctx, text) ?: return ""
+        if (r.first == "open_or_play") return ""
+        if (r.first == "play_youtube") return if (fast != null) "" else playYt(r.second)
         return try { exec(r.first, r.second) } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    private fun playYt(q: String): String = try {
+        val (code, body) = Understand.post(ctx, "yt", JSONObject().put("q", q))
+        if (code == 401) "ERROR: Please open the app and log in again." else {
+            val id = JSONObject(body).optString("id")
+            if (id.isEmpty()) throw Exception("no id")
+            exec("open_url", "https://www.youtube.com/watch?v=$id")
+            "OK: Playing " + JSONObject(body).optString("title", q)
+        }
+    } catch (e: Exception) {
+        exec("open_url", "https://www.youtube.com/results?search_query=" + Uri.encode(q))
+        "OK: Opened YouTube search for $q"
     }
 
     /** true (and the app opens) only when an installed app has exactly this name. */

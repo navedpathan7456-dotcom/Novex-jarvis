@@ -527,9 +527,10 @@ class BackgroundService : Service() {
         if (Regex("auto[ -]?answer (off|band)|call (utha(na|o)|utha lena) band").containsMatchIn(low)) { setAuto(false); say("Auto answer is off."); return }
         if (Regex("auto[ -]?answer (on|chalu)|call (utha(na|o)|utha lena) chalu").containsMatchIn(low)) { setAuto(true); say("Auto answer is on. I will pick up after 20 seconds."); return }
         val r = Router.route(cmd)
-        if (r == null) { askAi(cmd); return }
         Thread {
-            var out = if (r.first == "play_youtube") playYoutube(r.second) else pb.exec(r.first, r.second)
+            val act = r ?: Understand.parse(this, cmd)
+            if (act == null) { main.post { askAi(cmd) }; return@Thread }
+            var out = if (act.first == "play_youtube") playYoutube(act.second) else pb.exec(act.first, act.second)
             if (out.startsWith("PLAY:")) out = playYoutube(out.removePrefix("PLAY:"))
             main.post { say(out.removePrefix("OK: ").removePrefix("ERROR: ").take(300)) }
         }.start()
