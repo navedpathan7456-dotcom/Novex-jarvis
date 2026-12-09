@@ -21,11 +21,14 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.telephony.SmsManager
 import android.view.KeyEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONObject
+import java.util.Locale
 
 /** JavaScript bridge. Only callable by pages from HOME (see MainActivity). */
 class PhoneBridge(private val ctx: Context, private val web: WebView?) {
@@ -55,6 +58,54 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     @JavascriptInterface
     fun saveSession(token: String) {
         if (trusted) ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putString("token", token).apply()
+    }
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeech: Pair<String, String>? = null
+
+    private fun speakNow(text: String, lang: String) {
+        val t = tts ?: return
+        t.setLanguage(if (lang.startsWith("hi")) Locale("hi", "IN") else Locale("en", "IN"))
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.currentTimeMillis())
+    }
+
+    /** Speaks with the phone's own Android text-to-speech (the WebView has no speech engine of its own). */
+    @JavascriptInterface
+    fun speak(text: String, lang: String) {
+        if (!trusted) return
+        main.post {
+            if (tts == null) {
+                tts = TextToSpeech(ctx) { s ->
+                    if (s == TextToSpeech.SUCCESS) {
+                        ttsReady = true
+                        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) { js("window.onNativeTts&&window.onNativeTts('start')") }
+                            override fun onDone(id: String?) { js("window.onNativeTts&&window.onNativeTts('end')") }
+                            @Deprecated("Deprecated in Java")
+                            override fun onError(id: String?) { js("window.onNativeTts&&window.onNativeTts('end')") }
+                        })
+                        pendingSpeech?.let { speakNow(it.first, it.second) }
+                        pendingSpeech = null
+                    } else {
+                        js("window.onNativeTts&&window.onNativeTts('fail')")
+                    }
+                }
+                pendingSpeech = Pair(text, lang)
+            } else if (ttsReady) {
+                speakNow(text, lang)
+            } else {
+                pendingSpeech = Pair(text, lang)
+            }
+        }
+    }
+
+    @JavascriptInterface fun stopSpeak() { if (trusted) main.post { tts?.stop() } }
+
+    @JavascriptInterface
+    fun openTtsSettings() {
+        if (!trusted) return
+        try { launch(Intent("com.android.settings.TTS_SETTINGS")) } catch (e: Exception) { launch(Intent(Settings.ACTION_SETTINGS)) }
     }
 
     @JavascriptInterface fun backgroundOn(): Boolean = trusted && BackgroundService.inst != null
