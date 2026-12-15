@@ -1,0 +1,23 @@
+# NOVEX JARVIS - Master Upgrade (kya badla, kaise chalayein)
+
+## 3 jagah update karni hai
+1. **Cloudflare Worker**: `WORKER.TXT` ka poora code Worker editor me paste karke Deploy karein. (Bindings pehle jaise: AI, MEMORY.)
+2. **Web app (index.html)**: is repo ko GitHub par push karein (GitHub Pages se live ho jayega).
+3. **Android APK**: `android/` badalne par GitHub Actions apne aap APK banata hai (Actions -> Build Android APK -> artifact). Naya APK install karein.
+
+## Naya kya hai
+- Jarvis ab aapko **Boss** bolta hai, aapki baat exact follow karta hai, aur problem dikhe to "Boss, ye dekhiye" se khud batata hai.
+- **Kisi bhi bhasha** me samajhta aur jawab deta hai (Hindi, Urdu, Hinglish, Punjabi, Bengali, Tamil, Arabic, Spanish...). Bol-chaal me language menu me bhi 11 nayi bhashayein.
+- **Prompt Maker**: "ek achha prompt bana do: ..." (ChatGPT/Claude/image/video/coding ke liye ready prompt).
+- **Hologram**: naya `/blueprint` endpoint 24-60 parts ka detailed 3D model banata hai, har part ka naam aur kaam chat me list hota hai.
+- **Hearing**: zyada patience (2.2 sec chup tak sunta hai), 5 candidates me se sabse confident sentence chunta hai.
+- **Phone control**: tap by percent (`tap_xy`), `swipe`, aur **Agent** (multi-step: screen padho -> AI se agla step -> karo). Paise/delete/uninstall jaise kaam Agent khud nahi karta, aapse permission maangta hai.
+- **Jarvis Call**: "mujhe 10 minute baad call karna" -> phone asli incoming call ki tarah baje (lock screen par bhi), ANSWER dabane par Jarvis message bolta hai. Battery 15% se kam hone par Jarvis khud call karta hai.
+- **Face Lock**: app khulne par phone ka apna face/biometric check lagta hai. Settings me ON/OFF. Background me 20 sec se zyada jaane par dobara lock.
+- Chat dock se **Commands** icon hata diya.
+
+## Zaroori baatein
+- Face Lock phone ke andar enrolled face/fingerprint use karta hai. Isliye **phone me sirf apna chehra enroll rakhein**. Agar biometric nahi hai to phone PIN maangta hai.
+- Android me "Jarvis" bolkar (background voice) kiye gaye commands face lock se nahi rukte, kyunki wo app ke bahar chalte hain.
+- Jarvis Call ke liye notification aur "full screen / display over other apps" permission dein. Accessibility service ON rakhein (phone control ke liye).
+- Asli network phone call (jo band phone par bhi aaye) ke liye Twilio jaisi paid service chahiye; ye version phone ke andar hi call jaisa ring karta hai.

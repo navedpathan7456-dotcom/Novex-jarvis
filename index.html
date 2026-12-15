@@ -509,6 +509,17 @@ body.ai-listening .core{box-shadow:0 0 45px #00efff99,0 0 130px #168bff66,inset 
       <select id="lang">
         <option value="en-US">English</option>
         <option value="hi-IN">Hindi</option>
+        <option value="ur-IN">Urdu</option>
+        <option value="pa-IN">Punjabi</option>
+        <option value="bn-IN">Bengali</option>
+        <option value="mr-IN">Marathi</option>
+        <option value="gu-IN">Gujarati</option>
+        <option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option>
+        <option value="ar-SA">Arabic</option>
+        <option value="es-ES">Spanish</option>
+        <option value="fr-FR">French</option>
+        <option value="de-DE">German</option>
       </select>
       <input id="userInput" placeholder="Enter your command..." autocomplete="off">
       <button class="btn primary" id="sendBtn">SEND</button>
@@ -916,7 +927,7 @@ const HELP="• open youtube / whatsapp / gmail…\n• search <topic>  ·  play
 /* ---- reminders (persist across reloads) ---- */
 let rem=store.get("nx_rem",[]);const hd={};
 function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch{}}
-function fire(r){beep();const t=r.task?L("Reminder: ","याद दिलाना: ")+r.task:L("Time is up, sir.","समय पूरा हुआ।");reply(t);try{if(Notification.permission==="granted")new Notification("NOVEX JARVIS",{body:t})}catch{}rem=rem.filter(x=>x.id!==r.id);store.set("nx_rem",rem)}
+function fire(r){beep();const t=r.task?L("Reminder: ","याद दिलाना: ")+r.task:L("Time is up, Boss.","समय पूरा हुआ।");reply(t);try{if(Notification.permission==="granted")new Notification("NOVEX JARVIS",{body:t})}catch{}rem=rem.filter(x=>x.id!==r.id);store.set("nx_rem",rem)}
 const arm=r=>{hd[r.id]=setTimeout(()=>fire(r),Math.max(0,r.at-Date.now()))};
 rem.forEach(arm);
 
@@ -937,12 +948,12 @@ async function route(raw){
   if(/^(stop|quiet|shut up|chup|ruko)( jarvis)?$|^(रुको|चुप)$/.test(t)){$("stopBtn").click();return true}
   if(/^(clear|delete) (the )?chat$/.test(t)){$("clearBtn").click();return true}
   if(/^(go to sleep|stop listening|sleep mode|so jao)/.test(t)){setWake(false);reply(L("Going to sleep. Press WAKE to bring me back.","ठीक है, मैं सो रहा हूँ।"));return true}
-  if(/^(hi|hello|hey|namaste|नमस्ते|good (morning|afternoon|evening))( jarvis)?$/.test(t)){const h=now.getHours();reply(L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}, sir. All systems are online.`,"नमस्ते सर, सभी सिस्टम ऑनलाइन हैं। बताइए, क्या करना है?"));return true}
+  if(/^(hi|hello|hey|namaste|नमस्ते|good (morning|afternoon|evening))( jarvis)?$/.test(t)){const h=now.getHours();reply(L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}, Boss. All systems are online.`,"नमस्ते सर, सभी सिस्टम ऑनलाइन हैं। बताइए, क्या करना है?"));return true}
   if(/^(help|commands|what can you do|tum kya kar sakte ho|madad)|मदद/.test(t)){reply(HELP,null,L("I can open sites, search, play YouTube, check weather, set timers and reminders, take notes, calculate, navigate, call, message on WhatsApp, and answer anything else.","मैं वेबसाइट, सर्च, यूट्यूब, मौसम, टाइमर, रिमाइंडर, नोट्स, कैलकुलेशन, रास्ता और बाकी हर सवाल में मदद कर सकता हूँ।"));return true}
   if(/(?:switch|change|set) (?:to )?hindi|hindi (?:mode|me|mein) (?:baat|bol)|हिंदी में बात/.test(t)){$("lang").value="hi-IN";$("lang").onchange();reply("ठीक है, अब हिंदी में बात करेंगे।");return true}
   if(/(?:switch|change|set) (?:to )?english|english (?:mode|me|mein) (?:baat|bol)/.test(t)){$("lang").value="en-US";$("lang").onchange();reply("Alright, switching to English.");return true}
   const notes=store.get("nx_notes",[]);
-  if(/^(system )?(status|diagnostics?)$/.test(t)){reply(`NETWORK: ${navigator.onLine?"ONLINE":"OFFLINE"}\nLANGUAGE: ${$("lang").value}\nWAKE MODE: ${wakeOn?"ON":"OFF"}\nNOTES: ${notes.length}\nACTIVE REMINDERS: ${rem.length}\nTIME: ${now.toLocaleTimeString(loc)}`,null,L("All systems are operational, sir.","सभी सिस्टम ठीक चल रहे हैं।"));return true}
+  if(/^(system )?(status|diagnostics?)$/.test(t)){reply(`NETWORK: ${navigator.onLine?"ONLINE":"OFFLINE"}\nLANGUAGE: ${$("lang").value}\nWAKE MODE: ${wakeOn?"ON":"OFF"}\nNOTES: ${notes.length}\nACTIVE REMINDERS: ${rem.length}\nTIME: ${now.toLocaleTimeString(loc)}`,null,L("All systems are operational, Boss.","सभी सिस्टम ठीक चल रहे हैं।"));return true}
 
   /* timers & reminders */
   if(/(cancel|clear|delete|remove|stop|hatao|band).*(timers?|alarms?|reminders?)/.test(t)){rem.forEach(r=>clearTimeout(hd[r.id]));rem=[];store.set("nx_rem",rem);reply(L("All timers and reminders cancelled.","सभी टाइमर रद्द कर दिए।"));return true}
@@ -957,7 +968,7 @@ async function route(raw){
   }
 
   /* time, date, weather, battery */
-  if(/(what'?s the time|what is the time|current time|time now|time is it|kitne baje|samay|time kya)|कितने बजे|समय|टाइम क्या|^time$/.test(t)){const s=now.toLocaleTimeString(loc,{hour:"numeric",minute:"2-digit"});reply(L(`It is ${s}, sir.`,`अभी ${s} हुए हैं।`));return true}
+  if(/(what'?s the time|what is the time|current time|time now|time is it|kitne baje|samay|time kya)|कितने बजे|समय|टाइम क्या|^time$/.test(t)){const s=now.toLocaleTimeString(loc,{hour:"numeric",minute:"2-digit"});reply(L(`It is ${s}, Boss.`,`अभी ${s} हुए हैं।`));return true}
   if(/(today'?s date|date today|what'?s the date|what is the date|what day|aaj (ki )?(date|tarikh)|tarikh|aaj kaun sa din)|तारीख|कौन सा दिन/.test(t)){reply(L("Today is ","आज ")+now.toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"long",year:"numeric"}));return true}
   if(/weather|mausam|मौसम|temperature|tapman|तापमान/.test(t)){const a=R.match(/(?:weather|mausam|मौसम|temperature)\s+(?:in|of|at|for|me|mein|में)\s+(.+)/i),b=R.match(/^(.+?)\s+(?:ka|ki|का|की)\s+(?:weather|mausam|मौसम|temperature)/i);let c=(a&&a[1])||(b&&b[1])||"";if(/^(aaj|abhi|today|now|current|यहाँ|यहां|आज|अभी)$/i.test(c.trim()))c="";await weather(c.trim());return true}
   if(/battery|बैटरी/.test(t)){if(!navigator.getBattery){reply(L("Battery status isn't available in this browser.","इस ब्राउज़र में बैटरी जानकारी उपलब्ध नहीं।"));return true}const b=await navigator.getBattery(),p=Math.round(b.level*100);reply(L(`Battery is at ${p} percent${b.charging?" and charging":""}.`,`बैटरी ${p} प्रतिशत है${b.charging?", चार्ज हो रही है":""}।`));return true}
@@ -1032,7 +1043,7 @@ function heard(raw){
   if(m){
     const after=raw.slice(m.index+m[0].length).replace(/^[\s,.:!-]+/,""),before=raw.slice(0,m.index).replace(/[\s,.:!-]+$/,"").replace(/^(hey|hi|ok|okay|hello)$/i,"");
     const cmd=after||before;
-    if(cmd)run(cmd);else{armedUntil=Date.now()+10000;reply(L("Yes, sir?","जी, बताइए?"))}
+    if(cmd)run(cmd);else{armedUntil=Date.now()+10000;reply(L("Yes, Boss?","जी, बताइए?"))}
   }else if(Date.now()<armedUntil){armedUntil=0;run(raw)}
 }
 function mkWake(){
@@ -1127,8 +1138,8 @@ f.onsubmit=async ev=>{
     if(r.status===501){msg.textContent="SERVER IN OPEN MODE";setTimeout(hide,700);return}
     if(!r.ok||!d.token)throw new Error(d.error||"ACCESS DENIED");
     localStorage.setItem("nx_token",d.token);localStorage.setItem("nx_exp",String(d.exp));
-    $$("jlPass").value="";msg.textContent="ACCESS GRANTED. WELCOME, SIR";f.classList.add("jl-ok");
-    try{speak("Access granted. Welcome back, sir.")}catch{}
+    $$("jlPass").value="";msg.textContent="ACCESS GRANTED. WELCOME, BOSS";f.classList.add("jl-ok");
+    try{speak("Access granted. Welcome back, Boss.")}catch{}
     setTimeout(hide,900);
   }catch(e){
     msg.textContent=/fetch/i.test(e.message)?"SERVER UNREACHABLE":e.message;
@@ -1164,7 +1175,7 @@ async function brief(){
   setStatus("PREPARING BRIEFING");
   const now=new Date(),loc=hi()?"hi-IN":"en-IN",h=now.getHours();
   const nm=gj("nx_facts",[]).map(f=>(String(f).match(/(?:my name is|mera naam|मेरा नाम)\s+([^\s]+)/i)||[])[1]).filter(Boolean).pop();
-  const greet=L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}${nm?", "+nm:", sir"}.`,`${h<12?"सुप्रभात":h<17?"नमस्कार":"शुभ संध्या"}${nm?" "+nm:""}।`);
+  const greet=L(`Good ${h<12?"morning":h<17?"afternoon":"evening"}${nm?", "+nm:", Boss"}.`,`${h<12?"सुप्रभात":h<17?"नमस्कार":"शुभ संध्या"}${nm?" "+nm:""}।`);
   const date=now.toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"long"});
   const w=await wx();
   const rem=gj("nx_rem",[]).filter(r=>r.at>Date.now()).sort((a,b)=>a.at-b.at);
@@ -1284,13 +1295,14 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const mkp=h=>{const d=document.createElement("div");d.style.display="none";d.innerHTML=h;pg.appendChild(d);return d};
 const chip=t=>[...document.querySelectorAll(".chip")].find(b=>b.textContent===t&&!b.closest("#jvPage"));
 const say=cmd=>{show("home");addMessage(cmd,"user");askJarvis(cmd)};
+window.onAgentSay=t=>{try{addMessage(t,"bot")}catch(e){}};
 
 /* ---------- pages ---------- */
 const holo=mkp(`<div id="jvHoloWrap"><canvas></canvas></div><div hidden><div class="jv-row"><button class="chip" data-a="up">UPLOAD IMAGE</button><button class="chip" data-a="cam">CAMERA</button><button class="chip on" data-m="points">POINTS</button><button class="chip" data-m="lines">LINES</button><button class="chip on" data-t="cyan">CYAN</button><button class="chip" data-t="gold">GOLD</button><button class="chip" data-t="orig">ORIGINAL</button><button class="chip on" data-a="bg">BG REMOVE</button><button class="chip on" data-a="auto">AUTO ROTATE</button><button class="chip" data-a="save">SAVE PNG</button></div>
 <p class="jv-s" id="jvHoloInfo">Drag on the hologram to rotate it.</p>
 <input type="file" accept="image/*" hidden id="jvF1"><input type="file" accept="image/*" capture="environment" hidden id="jvF2"></div>`);
 const SITES=[["YouTube","https://www.youtube.com"],["Google","https://www.google.com"],["Gmail","https://mail.google.com"],["WhatsApp","https://web.whatsapp.com"],["Maps","https://maps.google.com"],["Instagram","https://www.instagram.com"],["GitHub","https://github.com"],["ChatGPT","https://chatgpt.com"],["Spotify","https://open.spotify.com"],["Amazon","https://www.amazon.in"],["Calendar","https://calendar.google.com"],["News","https://news.google.com"]];
-const CMDS=[["Briefing","morning briefing"],["Weather","weather"],["Time","what time is it"],["Help","help"]];
+const CMDS=[["Briefing","morning briefing"],["Weather","weather"],["Time","what time is it"],["Help","help"],["Prompt Maker","ek achha prompt bana do:"],["Call me in 5 min","mujhe 5 minute baad call karna, ye Jarvis ka reminder hai"],["Phone task","phone me ye kaam karo:"],["Read my screen","screen pe jo likha hai padh ke suna"]];
 const tools=mkp(`<h2 class="jv-h">Explore</h2><p class="jv-s">Quick launch your favourite apps</p><div class="jv-grid">${SITES.map(s=>`<a class="jv-tile" target="_blank" rel="noopener" href="${s[1]}">${s[0]}</a>`).join("")}</div>
 <p class="st-lab">Ask JARVIS</p><div class="jv-grid">${CMDS.map((c,i)=>`<button class="jv-tile" data-c="${i}">${c[0]}</button>`).join("")}</div>`);
 const mem=mkp("");
@@ -1317,7 +1329,9 @@ const set=mkp(`<div class="st-head"><div><h2 class="jv-h">Customization Studio</
 <button class="st-row" data-s="VOICE"><span><b>Change voice</b><small>Pick the voice JARVIS speaks with</small></span></button>
 <button class="st-row" data-s="SPEED"><span><b>Voice speed</b><small>Slower or faster replies</small></span></button>
 <button class="st-row" data-s="CONNECT GOOGLE"><span><b>Connect Google</b><small>Calendar and Gmail access</small></span></button>
-<button class="st-row" data-s="INSTALL APP"><span><b>Install app</b><small>Add JARVIS to your home screen</small></span></button></div>
+<button class="st-row" data-s="INSTALL APP"><span><b>Install app</b><small>Add JARVIS to your home screen</small></span></button>
+<button class="st-row" data-x="facelockon"><span><b>Face lock: ON</b><small>App opens only after your phone's face check</small></span></button>
+<button class="st-row" data-x="facelockoff"><span><b>Face lock: OFF</b><small>Open the app without any check</small></span></button></div>
 <p class="st-lab">Data &amp; session</p><div class="st-list">
 <button class="st-row" data-x="clear"><span><b>Clear chat</b><small>Remove the current conversation</small></span></button>
 <button class="st-row" data-x="facts"><span><b>Forget facts</b><small>Erase what JARVIS remembers about you</small></span></button>
@@ -1342,7 +1356,7 @@ function show(p){
   if(p==="holo")fit();
 }
 nav.onclick=e=>{const b=e.target.closest("button");if(b)show(b.dataset.p)};
-tools.onclick=e=>{const b=e.target.closest("[data-c]");if(b)say(CMDS[b.dataset.c][1])};
+tools.onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;const t=CMDS[b.dataset.c][1];if(/:$/.test(t)){show("home");const u=document.getElementById("userInput");u.value=t+" ";u.focus()}else say(t)};
 set.onclick=e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.theme){
@@ -1356,6 +1370,7 @@ set.onclick=e=>{
   if(b.dataset.s==="CONNECT GOOGLE"){window.jvGoogle();return}
   if(b.dataset.s){const c=chip(b.dataset.s);if(c)c.click();else addMessage("Option unavailable.","bot")}
   const a=b.dataset.x;
+  if(a==="facelockon"||a==="facelockoff"){let r;try{r=window.NovexPhone?NovexPhone.run(a==="facelockon"?"face_lock_on":"face_lock_off",""):"ERROR: Open this inside the NOVEX Jarvis app."}catch(e){r="ERROR: "+e}const sm=b.querySelector("small");if(sm)sm.textContent=String(r).replace(/^(OK|ERROR): /,"")}
   if(a==="clear")$("clearBtn").click();
   if(a==="facts"){sj("nx_facts",[]);b.textContent="DONE"}
   if(a==="logout")jvLogout(false);
@@ -1431,8 +1446,8 @@ function extr(poly,dp,infl){const v=[],e=[],L=5,m=poly.length;for(let l=0;l<L;l+
 const SPH=[...Array(9)].map((_,i)=>[Math.sin(i/8*Math.PI),-Math.cos(i/8*Math.PI)]);
 const GEO={
  box:()=>lathe([[0,-.5],[.7071,-.5],[.7071,.5],[0,.5]],4),
- sphere:()=>lathe(SPH,14),
- cyl:()=>lathe([[0,-.5],[.5,-.5],[.5,.5],[0,.5]],14),
+ sphere:()=>lathe(SPH,18),
+ cyl:()=>lathe([[0,-.5],[.5,-.5],[.5,.5],[0,.5]],18),
  cone:()=>lathe([[0,-.5],[.5,-.5],[0,.5]],14),
  torus:()=>torus(.42,.08)
 };
@@ -1591,13 +1606,21 @@ I("taj",[["Platform","Raised base that carries the whole monument."],["Main hall
 const hiL=()=>document.getElementById("lang").value==="hi-IN";
 const STOP=new Set("make create generate show display build render draw me mujhe mera meri hologram holo 3d model module object of for a an the ka ki ke ko banao bana banado dikhao dikha do de dena kar karo please ek hai chahiye jarvis thoda aur ye yeh wala wali home bolo open start studio kholo khol band".split(" ").concat("होलोग्राम","बनाओ","बना","दिखाओ","दिखा","का","की","के","को","एक","मुझे","मेरा","मेरी","दो","दे","कर","करो","थ्री","डी","मॉडल","मॉड्यूल","जार्विस","प्लीज","चाहिए","है","ऑब्जेक्ट","वाला","वाली","बोलो","खोलो","खोल","स्टूडियो","ओपन"));
 function extractObj(raw){return raw.toLowerCase().replace(/[.,!?।"]/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w)).join(" ").trim()}
+var HOLO_META=null;
 async function aiBlueprint(name){
-  const q=`Return ONLY compact JSON, no markdown, no prose: a simple recognisable 3D model of "${name}" from 6-24 primitives. Format {"parts":[{"t":"box|sphere|cyl|cone|torus","p":[x,y,z],"s":[w,h,d],"r":[rx,ry,rz],"c":"#hex","n":"part name","d":"what this part does, max 14 words"}]}. Each primitive is one real component of the object. Y is up, units arbitrary, centered near origin, parts overlap to form the shape.`;
-  const r=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,language:"en-US",memoryId:memoryId+"-holo"})});
-  const d=await r.json(),txt=String(d.response||d.reply||d.message||d.text||""),j=txt.match(/\{[\s\S]*\}/);if(!j)throw 0;
-  const a=JSON.parse(j[0]).parts,K={box:Bx,sphere:Sp,cyl:Cy,cone:Co,torus:To},o=[];
-  for(const p of a.slice(0,40)){const f=K[p.t];if(!f||!p.p||!p.s)continue;const[px,py,pz]=p.p.map(Number),[sx,sy,sz]=p.s.map(Number);if([px,py,pz,sx,sy,sz].some(v=>!isFinite(v)))continue;{const a=f(sx,sy,sz,px,py,pz,/^#[0-9a-f]{3,6}$/i.test(p.c)?p.c:"#6cf",(p.r||[0,0,0]).map(v=>+v||0));a[8]=String(p.n||"").slice(0,40);a[9]=String(p.d||"").slice(0,160);o.push(a)}}
-  if(o.length<2)throw 0;return o}
+  const base=AI_ENDPOINT.replace(/\/?$/,"/");let d=null;HOLO_META=null;
+  try{const r=await fetch(base+"blueprint",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name,lang:hiL()?"hi":"en"})});if(r.ok)d=await r.json()}catch(e){d=null}
+  let a=d&&Array.isArray(d.parts)&&d.parts.length>=2?d.parts:null;
+  if(!a){
+    const q=`Return ONLY compact JSON, no markdown, no prose: a detailed, accurate 3D model of "${name}" from 12-40 primitives. Format {"parts":[{"t":"box|sphere|cyl|cone|torus","p":[x,y,z],"s":[w,h,d],"r":[rx,ry,rz],"c":"#hex","n":"part name","d":"what this part does, max 14 words"}]}. Each primitive is one real component of the object. Y is up, units arbitrary, centered near origin, parts overlap to form the shape.`;
+    const r=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,language:"en-US",memoryId:memoryId+"-holo"})});
+    const dd=await r.json(),txt=String(dd.response||dd.reply||dd.message||dd.text||""),j=txt.match(/\{[\s\S]*\}/);if(!j)throw 0;
+    a=JSON.parse(j[0]).parts}
+  const K={box:Bx,sphere:Sp,cyl:Cy,cone:Co,torus:To},o=[];
+  for(const p of a.slice(0,64)){const f=K[p.t];if(!f||!p.p||!p.s)continue;const[px,py,pz]=p.p.map(Number),[sx,sy,sz]=p.s.map(Number);if([px,py,pz,sx,sy,sz].some(v=>!isFinite(v)))continue;{const q=f(sx,sy,sz,px,py,pz,/^#[0-9a-f]{3,6}$/i.test(p.c)?p.c:"#6cf",(p.r||[0,0,0]).map(v=>+v||0));q[8]=String(p.n||"").slice(0,40);q[9]=String(p.d||"").slice(0,160);o.push(q)}}
+  if(o.length<2)throw 0;
+  if(d)HOLO_META={title:String(d.title||name),summary:String(d.summary||"")};
+  return o}
 function holoMsg(m){speak(m)}
 function idle(){const h=LIB[0];model=buildModel("arc reactor",h[1](),h[2],h[3])}
 async function makeHolo(raw){
@@ -1606,7 +1629,10 @@ async function makeHolo(raw){
   try{parts=hit?hit[1]():await aiBlueprint(name)}catch(e){parts=null}
   if(!parts){holoMsg(hiL()?`${name} ka model nahi ban paya. Koi aur object bolo.`:`I could not build ${name}. Try another object.`);return}
   img=null;pts=[];model=buildModel(name,parts,hit&&hit[2],hit&&hit[3]);dY=0;dP=0;sel=-1;tourId++;
-  holoMsg(hiL()?`${name} hologram taiyaar hai.`:`${name} hologram ready.`)
+  const sm=HOLO_META&&HOLO_META.summary?" "+HOLO_META.summary:"";
+  holoMsg((hiL()?`${name} hologram taiyaar hai.`:`${name} hologram ready.`)+sm);
+  try{const P=(model&&model.P)||[],seen={},rows=P.filter(q=>q.n&&!seen[q.n+"|"+q.d]&&(seen[q.n+"|"+q.d]=1)).slice(0,40).map((q,i)=>(i+1)+". "+q.n+(q.d?": "+q.d:""));
+    if(rows.length)addMessage(((HOLO_META&&HOLO_META.title)||name)+"\n"+(HOLO_META&&HOLO_META.summary?HOLO_META.summary+"\n\n":"\n")+(hiL()?"Is hologram ke parts:\n":"Parts of this hologram:\n")+rows.join("\n"),"bot")}catch(e){}
 }
 function holoMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||lis)return;
@@ -1695,7 +1721,7 @@ async function torch(on){
   try{
     if(!on){if(ts){ts.getTracks().forEach(t=>t.stop());ts=null}say("Flashlight off.");return}
     ts=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-    await ts.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]});say("Flashlight on, sir.");
+    await ts.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]});say("Flashlight on, Boss.");
   }catch{if(ts){ts.getTracks().forEach(t=>t.stop());ts=null}say("This phone or browser does not allow flashlight control from a web app. Set up PHONE LINK in Settings instead.")}
 }
 async function hook(id){
@@ -1944,7 +1970,7 @@ const sheet=mk("div","jvCmd",`<div id="jvCmdHd"><input id="jvCmdQ" placeholder="
 document.body.append(top,dock,sheet);
 $("jvCmdFt").append($("speakBtn"),$("stopBtn"),$("clearBtn"));
 const open=()=>sheet.classList.add("on"),close=()=>sheet.classList.remove("on");
-[["⌘ Commands",open],["Weather",()=>run("weather")],["Time",()=>run("what time is it")],["Briefing",()=>run("morning briefing")],["Flashlight",()=>run("flashlight on")],["Notes",()=>run("show notes")]].forEach(([l,f])=>{const b=mk("button",null,l);b.onclick=f;q.append(b)});
+[["Weather",()=>run("weather")],["Time",()=>run("what time is it")],["Briefing",()=>run("morning briefing")],["Flashlight",()=>run("flashlight on")],["Notes",()=>run("show notes")]].forEach(([l,f])=>{const b=mk("button",null,l);b.onclick=f;q.append(b)});
 /* ---------- all commands ---------- */
 const CMDS=[
 ["BASICS","What time is it|what time is it","Today's date|what's the date","Weather|weather","Weather in…|weather in |1","Battery|battery","Morning briefing|morning briefing","System status|status","Help|help"],
@@ -2586,7 +2612,7 @@ setInterval(()=>{
 /* voice diagnostics */
 async function diagEleven(){
   try{
-    const r=await fetch(AI_ENDPOINT.replace(/\/?$/,"/")+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:JSON.stringify({text:"Voice test. Can you hear me, sir?",lang:"en-US"})});
+    const r=await fetch(AI_ENDPOINT.replace(/\/?$/,"/")+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:JSON.stringify({text:"Voice test. Can you hear me, Boss?",lang:"en-US"})});
     const names={401:"login expired, please log in again",429:"limit reached (too many requests, or the monthly characters are used up)",501:"NOT SET UP: add ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in the Cloudflare worker, then Deploy",502:"ElevenLabs rejected the request (check the key, the voice id, or your plan)"};
     if(!r.ok){let e="";try{const j=await r.json();e=(j.error||"")+(j.details?" "+String(j.details).slice(0,240):"")}catch{}addMessage("ElevenLabs voice: "+(names[r.status]||"error "+r.status)+(e?" ["+e+"]":""),"bot");return}
     addMessage("ElevenLabs voice: WORKING. Playing a test line now.","bot");
@@ -2597,7 +2623,7 @@ function diag(){diagEleven();
   const ss="speechSynthesis" in window,v=ss?speechSynthesis.getVoices():[];
   addMessage("Voice check: speech engine "+(ss?"available":"MISSING")+", voices found: "+v.length+". Make sure the media volume is not muted.","bot");
   if(!ss)return;
-  let ok=false;const u=new SpeechSynthesisUtterance("Voice test. Can you hear me, sir?");u.onstart=()=>{ok=true};
+  let ok=false;const u=new SpeechSynthesisUtterance("Voice test. Can you hear me, Boss?");u.onstart=()=>{ok=true};
   try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}
   setTimeout(()=>{if(!ok)addMessage("Your phone did not start speaking. Install or enable a text-to-speech engine: Settings > Additional settings > Languages and input > Text-to-speech > choose Speech Services by Google (install it from the Play Store if missing), then download the English and Hindi voice data.","bot")},3000);
 }
