@@ -13,9 +13,12 @@ object Understand {
     private val ACTIONS = setOf(
         "call_name", "call", "play_youtube", "open_app", "open_floating", "answer_call", "answer_talk",
         "reject_call", "media_pause", "media_play", "seek_fwd", "seek_back", "call_last", "recent_calls",
-        "truecaller", "who_calling"
+        "truecaller", "who_calling",
+        "tap_text", "type_text", "scroll_down", "scroll_up", "home", "back", "recents", "notifications", "lock",
+        "screenshot", "read_screen", "torch_on", "torch_off", "vol_up", "vol_down", "mute", "unmute",
+        "set_volume", "set_brightness", "jarvis_call", "agent"
     )
-    private val NEEDS_ARG = setOf("call_name", "call", "play_youtube", "open_app", "open_floating")
+    private val NEEDS_ARG = setOf("call_name", "call", "play_youtube", "open_app", "open_floating", "tap_text", "type_text", "agent", "set_volume", "set_brightness")
 
     fun post(ctx: Context, path: String, body: JSONObject, readMs: Int = 40000): Pair<Int, String> {
         val token = ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).getString("token", "") ?: ""
@@ -55,6 +58,10 @@ object Understand {
                 "seek_fwd", "seek_back" -> j.optInt("seconds", 10).toString()
                 "truecaller" -> j.optString("number").ifBlank { "last" }
                 "call_last", "recent_calls" -> "any"
+                "tap_text", "type_text" -> j.optString("text")
+                "agent" -> j.optString("goal")
+                "set_volume", "set_brightness" -> j.optInt("percent", -1).let { if (it < 0) "" else it.toString() }
+                "jarvis_call" -> j.optInt("minutes", 0).toString() + "|" + j.optString("text")
                 else -> ""
             }.trim()
             if (act in NEEDS_ARG && arg.isBlank()) return null

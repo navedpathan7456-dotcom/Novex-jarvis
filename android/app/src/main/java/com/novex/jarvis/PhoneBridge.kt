@@ -52,6 +52,14 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     private fun launch(i: Intent) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i) }
     private fun needAcc() = "ERROR: Turn on the NOVEX Jarvis accessibility service first (tap ENABLE CONTROL)."
 
+    /** Reports an agent / background result to Boss: on screen when the app is open, and out loud. */
+    fun agentSay(t: String) {
+        js("window.onAgentSay&&window.onAgentSay(" + JSONObject.quote(t) + ")")
+        speak(t, "en")
+    }
+
+    @JavascriptInterface fun faceLockOn(): Boolean = trusted && ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).getBoolean("face_lock", true)
+
     @JavascriptInterface fun available(): Boolean = trusted
     @JavascriptInterface fun accessibilityOn(): Boolean = trusted && acc != null
     @JavascriptInterface fun openAccessibilitySettings() { if (trusted) launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -179,7 +187,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
             fun done(t: String) { js("window.onNativeSpeech&&window.onNativeSpeech(" + JSONObject.quote(t) + ")"); sr.destroy() }
             sr.setRecognitionListener(object : RecognitionListener {
-                override fun onResults(b: Bundle?) { done(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "") }
+                override fun onResults(b: Bundle?) { done(Hear.best(b)) }
                 override fun onError(e: Int) { done("") }
                 override fun onReadyForSpeech(p: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -189,10 +197,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
                 override fun onPartialResults(b: Bundle?) {}
                 override fun onEvent(t: Int, b: Bundle?) {}
             })
-            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-            sr.startListening(i)
+            sr.startListening(Hear.intent(lang))
         }
     }
 
@@ -503,6 +508,39 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
                 else { val c = findContact(p[0]) ?: return noContact(p[0]); num = c.second; label = c.first }
                 val out = exec("sms", num + "|" + p[1])
                 return if (out.startsWith("OK: Message sent")) "OK: Message sent to " + label else out
+            }
+            "agent" -> return Agent.start(ctx, this, arg) { agentSay(it) }
+            "jarvis_call" -> {
+                val p = arg.split("|", limit = 2)
+                val min = p[0].trim().toIntOrNull() ?: 0
+                JarvisCall.schedule(ctx, min, p.getOrNull(1)?.trim().orEmpty())
+                return if (min <= 0) "OK: Aapko abhi call kar raha hu, Boss" else "OK: Theek hai Boss, main $min minute baad aapko call karunga"
+            }
+            "tap_xy" -> {
+                val s = acc ?: return needAcc()
+                val sz = s.screenSize() ?: return "ERROR: Screen not readable"
+                val q = arg.split(",")
+                val px = q.getOrNull(0)?.trim()?.toFloatOrNull() ?: return "ERROR: need x,y in percent"
+                val py = q.getOrNull(1)?.trim()?.toFloatOrNull() ?: return "ERROR: need x,y in percent"
+                return if (s.tapXY(sz.first * px / 100f, sz.second * py / 100f)) "OK: Tapped" else "ERROR: Tap failed"
+            }
+            "swipe" -> {
+                val s = acc ?: return needAcc()
+                val sz = s.screenSize() ?: return "ERROR: Screen not readable"
+                val w = sz.first.toFloat(); val h = sz.second.toFloat()
+                val ok = when (arg.trim().lowercase()) {
+                    "up" -> s.swipe(w * .5f, h * .75f, w * .5f, h * .25f)
+                    "down" -> s.swipe(w * .5f, h * .25f, w * .5f, h * .75f)
+                    "left" -> s.swipe(w * .8f, h * .5f, w * .2f, h * .5f)
+                    "right" -> s.swipe(w * .2f, h * .5f, w * .8f, h * .5f)
+                    else -> return "ERROR: swipe up, down, left or right"
+                }
+                return if (ok) "OK: Swiped ${arg.trim()}" else "ERROR: Swipe failed"
+            }
+            "face_lock_on" -> { ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putBoolean("face_lock", true).apply(); return "OK: Face lock on" }
+            "face_lock_off" -> {
+                if (web == null) return "ERROR: Face lock can only be turned off inside the app, Boss."
+                ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putBoolean("face_lock", false).apply(); return "OK: Face lock off"
             }
             "alarm" -> {
                 val p = arg.split(":")

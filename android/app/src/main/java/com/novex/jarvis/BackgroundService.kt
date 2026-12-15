@@ -106,6 +106,7 @@ class BackgroundService : Service() {
         tone = try { ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (_: Exception) { null }
         initVosk()
         initCallAssistant()
+        main.postDelayed(watchdog, 60000)
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.setLanguage(Locale("en", "IN"))
@@ -204,6 +205,23 @@ class BackgroundService : Service() {
         try { s?.stop() } catch (_: Exception) {}
         try { s?.shutdown() } catch (_: Exception) {}
         try { r?.close() } catch (_: Exception) {}
+    }
+
+    /** Boss, ye dekhiye: Jarvis calls you by itself when something needs attention (low battery for now). */
+    private var lowBatSaid = false
+    private val watchdog = object : Runnable {
+        override fun run() {
+            try {
+                if (!getSharedPreferences("novex", Context.MODE_PRIVATE).getBoolean("watch_off", false)) {
+                    val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+                    val lvl = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    if (lvl in 1..15 && !bm.isCharging) {
+                        if (!lowBatSaid) { lowBatSaid = true; JarvisCall.ring(this@BackgroundService, "Boss, ye dekhiye, battery sirf $lvl percent bachi hai. Charger laga dijiye.") }
+                    } else if (lvl > 25 || bm.isCharging) lowBatSaid = false
+                }
+            } catch (_: Exception) {}
+            main.postDelayed(this, 120000)
+        }
     }
 
     private fun onWake() {
@@ -488,11 +506,7 @@ class BackgroundService : Service() {
             override fun onPartialResults(b: Bundle?) {}
             override fun onEvent(t: Int, b: Bundle?) {}
         })
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANG)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        sr?.startListening(i)
+        sr?.startListening(Hear.intent(LANG))
     }
 
     private fun handle(raw: String) {
@@ -504,7 +518,7 @@ class BackgroundService : Service() {
             val after = t.substring(m.range.last + 1).trim(' ', ',', '.', ':', '!', '-')
             val before = t.substring(0, m.range.first).trim(' ', ',', '.', ':', '!', '-')
             cmd = if (after.isNotEmpty()) after else before.ifEmpty { null }
-            if (cmd == null) { armedUntil = System.currentTimeMillis() + 10000; say("Yes, sir?"); return }
+            if (cmd == null) { armedUntil = System.currentTimeMillis() + 10000; say("Ji Boss?"); return }
         } else if (System.currentTimeMillis() < armedUntil) {
             armedUntil = 0
             cmd = t

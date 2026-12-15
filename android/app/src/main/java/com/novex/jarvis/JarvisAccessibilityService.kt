@@ -28,6 +28,16 @@ class JarvisAccessibilityService : AccessibilityService() {
         return dispatchGesture(g, null, null)
     }
 
+    fun tapXY(x: Float, y: Float, hold: Long = 60): Boolean {
+        val p = Path(); p.moveTo(x, y)
+        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, hold)).build(), null, null)
+    }
+
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long = 320): Boolean {
+        val p = Path(); p.moveTo(x1, y1); p.lineTo(x2, y2)
+        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null)
+    }
+
     /** Width and height of the window on screen right now (follows rotation). */
     fun screenSize(): Pair<Int, Int>? {
         val root = rootInActiveWindow ?: return null
