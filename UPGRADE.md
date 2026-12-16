@@ -21,3 +21,15 @@
 - Android me "Jarvis" bolkar (background voice) kiye gaye commands face lock se nahi rukte, kyunki wo app ke bahar chalte hain.
 - Jarvis Call ke liye notification aur "full screen / display over other apps" permission dein. Accessibility service ON rakhein (phone control ke liye).
 - Asli network phone call (jo band phone par bhi aaye) ke liye Twilio jaisi paid service chahiye; ye version phone ke andar hi call jaisa ring karta hai.
+
+## v2 patch (is baar kya badla)
+- **Lag fix**: sab animation loops ab ~30fps par, hologram ka extra glow pass phone par band, canvas resolution kam. Phone garam/atakna kam hoga.
+- **Sunna fix**: APK ke andar WebView me browser wala speech API chalta hi nahi tha (isliye Jarvis sunta nahi tha). Ab hologram mic bhi native recogniser use karta hai, error aaye to Jarvis batata hai (permission / internet / engine), aur bolte waqt "SUN RAHA HOON: ..." live dikhta hai.
+- **Hologram parts panel**: model ke neeche har part ki poori list (naam + kaam), tap karo to highlight + bolta hai.
+- **Call notes**: har call khatam hone par (kaun, kab, kitni der, incoming/outgoing/missed) khud save. Bolo: "call notes".
+- Android kisi bhi app ko normal phone call ki awaaz record ya beech me bolne nahi deta; isliye call me Jarvis bol/sun nahi sakta, sirf Jarvis Call (app wali) me.
+
+## v2 hologram (GPU)
+- Hologram ab three.js (WebGL) se banta hai: scan-line sweep, reveal effect, flicker, depth fade, glow dots, projector base ke 3 rings, light beam, floating particles, HUD corners + telemetry.
+- Labels, tap-to-select, explode, hand control pehle jaisi hi chalti hain (camera maths same rakha hai).
+- Agar phone me WebGL ya internet (three.js load) na ho to purana renderer apne aap chalta hai.

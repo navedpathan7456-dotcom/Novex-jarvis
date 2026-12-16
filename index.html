@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+/* NOVEX v2 PERFORMANCE GOVERNOR: every animation loop is capped to ~30fps so the phone stops lagging */
+(function(){var raf=window.requestAnimationFrame.bind(window),seen=new WeakMap();
+window.__LOW=/Android|Mobile/i.test(navigator.userAgent)||(navigator.hardwareConcurrency||8)<=6;
+if(!window.__LOW)return;
+window.requestAnimationFrame=function(cb){return raf(function w(ts){var l=seen.get(cb)||0;if(ts-l<30){raf(w);return}seen.set(cb,ts);cb(ts)})};})();
+</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05080c">
@@ -1391,7 +1399,7 @@ mem.onclick=e=>{
 const hc=holo.querySelector("canvas"),x=hc.getContext("2d"),wrap=document.getElementById("jvHoloWrap"),info=document.getElementById("jvHoloInfo");
 let model=null,dP=0,zm=1,pts=[],rows=[],iw=1,ih=1,img=null,mode="points",tint="cyan",bgRem=true,auto=true,dY=0,drag=null,dpr=1;
 const RGB={cyan:"0,230,255",gold:"255,170,50",orig:"0,230,255"};
-function fit(){dpr=Math.min(devicePixelRatio||1,2);hc.width=hc.clientWidth*dpr;hc.height=hc.clientHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)}
+function fit(){dpr=Math.min(devicePixelRatio||1,window.__LOW?1.25:2);hc.width=hc.clientWidth*dpr;hc.height=hc.clientHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener("resize",()=>{if(!pg.hidden)fit()});
 function build(){
   if(!img)return;model=null;
@@ -1519,25 +1527,90 @@ let labels=true,autoTried=false,rec=null,lis=false,sel=-1,lastInt=0,tourId=0,HT=
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 function wrapT(str,n){const o=[];let l="";for(const w of str.split(" ")){if((l+" "+w).length>n){o.push(l);l=w}else l=l?l+" "+w:w}o.push(l);return o}
 function hitPart(px,py){const m=model;let bi=-1,bd=38*38;m.P.forEach((p,i)=>{for(let k=p.v0;k<p.v1;k++){const d=(m.X[k]-px)**2+(m.Y[k]-py)**2;if(d<bd){bd=d;bi=i}}});return bi}
+/* ---------- NOVEX v2: GPU hologram (three.js). Falls back to the old canvas renderer if WebGL/three fails ---------- */
+const T3={ld:0,r:null,fail:false,m:null,shown:false,sz:"",parts:[],
+ U:{uT:{value:0},uRev:{value:1},uScan:{value:0},uD0:{value:3},uPx:{value:5},uLis:{value:0}},
+ load(){if(window.THREE||this.ld)return;this.ld=1;const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";s.onerror=()=>{T3.fail=true};document.head.appendChild(s)},
+ ready(){if(this.fail)return false;if(!window.THREE){this.load();return false}if(!this.r&&!this.init())return false;return true},
+ init(){try{const R=new THREE.WebGLRenderer({alpha:true,antialias:!window.__LOW,powerPreference:"high-performance"});R.setClearColor(0x000000,0);const c=R.domElement;
+  c.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none";hc.style.position="relative";hc.style.zIndex="1";wrap.insertBefore(c,wrap.firstChild);
+  this.r=R;this.sc=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(40,1,.05,60);this.g=new THREE.Group();this.g.matrixAutoUpdate=false;this.sc.add(this.g);return true}catch(e){this.fail=true;return false}},
+ show(v){if(!this.r||v===this.shown)return;this.shown=v;this.r.domElement.style.display=v?"block":"none";wrap.style.background=v?"radial-gradient(ellipse at 50% 46%,#052a44 0%,#021424 45%,#010509 100%)":""},
+ build(m){const g=this.g,U=this.U,V=m.V,E=m.E;
+  while(g.children.length){const o=g.children.pop();o.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose()})}
+  this.parts=[];
+  const VS="uniform float uPx,uD0;varying float vY;varying float vD;void main(){vY=position.y;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;gl_PointSize=uPx*uD0/max(vD,.1);}";
+  const FH="uniform vec3 uC;uniform float uT,uRev,uScan,uSel,uDim,uA,uD0;varying float vY;varying float vD;void main(){float h=(vY+1.)/2.;if(h>uRev)discard;float lead=1.-smoothstep(0.,.05,abs(h-uRev));float scan=1.-smoothstep(0.,.045,abs(h-uScan));float fl=.88+.12*sin(uT*41.+h*55.)*sin(uT*2.3+1.);float dp=clamp(1.1-(vD-uD0)*.32,.35,1.);vec3 col=mix(uC,vec3(1.),clamp(max(lead,uSel)*.85+scan*.55,0.,1.));float a=uA*uDim*fl*dp*(.62+scan*.9+lead*1.2+uSel*.6);";
+  const FL=FH+"gl_FragColor=vec4(col,a);}",FP=FH+"vec2 q=gl_PointCoord-.5;float d=length(q);if(d>.5)discard;a*=pow(1.-d*2.,1.5);gl_FragColor=vec4(col,a);}";
+  const mk=(f,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:f,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  m.P.forEach(p=>{const pg=new THREE.Group(),n=p.e1-p.e0,pos=new Float32Array(n*6);let o=0;
+   for(let k=p.e0;k<p.e1;k++){const e=E[k];for(let j=0;j<2;j++){pos[o++]=V[e[j]*3];pos[o++]=V[e[j]*3+1];pos[o++]=V[e[j]*3+2]}}
+   const gl=new THREE.BufferGeometry();gl.setAttribute("position",new THREE.BufferAttribute(pos,3));
+   const nv=p.v1-p.v0,pp=new Float32Array(nv*3);for(let i=0;i<nv*3;i++)pp[i]=V[p.v0*3+i];
+   const gp=new THREE.BufferGeometry();gp.setAttribute("position",new THREE.BufferAttribute(pp,3));
+   let col;try{col=new THREE.Color(p.c)}catch(e){col=new THREE.Color("#00e5ff")}
+   const un=Object.assign({uC:{value:col},uSel:{value:0},uDim:{value:1},uA:{value:.9}},U),unp=Object.assign({uC:{value:col},uSel:{value:0},uDim:{value:1},uA:{value:1}},U);
+   const a=new THREE.LineSegments(gl,mk(FL,un)),b=new THREE.Points(gp,mk(FP,unp));a.frustumCulled=false;b.frustumCulled=false;pg.add(a);pg.add(b);g.add(pg);this.parts.push({pg,un,unp,p})});
+  /* projector base: three dashed rings */
+  const base=new THREE.Group();base.position.y=-1.12;g.add(base);
+  [[1.15,"#00e5ff",5,1],[1.55,"#ff4bd8",7,-1.4],[2.0,"#ffd24a",9,.8]].forEach(q=>{const N=160,pp=new Float32Array(N*3),an=new Float32Array(N);
+   for(let i=0;i<N;i++){const a=i/(N-1)*6.2832;pp[i*3]=q[0]*Math.cos(a);pp[i*3+2]=q[0]*Math.sin(a);an[i]=i/(N-1)}
+   const gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.BufferAttribute(pp,3));gg.setAttribute("aAng",new THREE.BufferAttribute(an,1));
+   const ln=new THREE.Line(gg,new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(q[1])},uK:{value:q[2]},uV:{value:q[3]},uT:U.uT,uLis:U.uLis},
+    vertexShader:"attribute float aAng;varying float vA;void main(){vA=aAng;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:"uniform vec3 uC;uniform float uT,uK,uV,uLis;varying float vA;void main(){float d=step(.45,fract(vA*uK*3.+uT*uV*.35));gl_FragColor=vec4(uC,(.4+.5*uLis)*(.25+.75*d));}",
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));ln.frustumCulled=false;base.add(ln)});
+  /* light beam rising from the projector */
+  const bm=new THREE.Mesh(new THREE.CylinderGeometry(1.75,1.0,2.4,48,1,true),new THREE.ShaderMaterial({uniforms:{uT:U.uT},
+   vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+   fragmentShader:"uniform float uT;varying vec2 vU;void main(){float f=1.-vU.y;float s=.6+.4*sin(vU.y*70.-uT*4.)*sin(vU.x*60.);gl_FragColor=vec4(0.,.85,1.,.16*f*f*s);}",
+   transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));bm.position.y=.08;bm.frustumCulled=false;g.add(bm);
+  /* floating light particles */
+  const NP=window.__LOW?90:160,pa=new Float32Array(NP*3),pz=new Float32Array(NP*3);
+  for(let i=0;i<NP;i++){pa[i*3]=Math.random()*6.28;pa[i*3+1]=.5+Math.random()*1.6;pa[i*3+2]=Math.random()*2.4}
+  const pg2=new THREE.BufferGeometry();pg2.setAttribute("position",new THREE.BufferAttribute(pz,3));pg2.setAttribute("aS",new THREE.BufferAttribute(pa,3));
+  const pts2=new THREE.Points(pg2,new THREE.ShaderMaterial({uniforms:{uT:U.uT,uPx:U.uPx,uD0:U.uD0},
+   vertexShader:"attribute vec3 aS;uniform float uT,uPx,uD0;varying float vH;void main(){float a=aS.x+uT*(.25+aS.y*.15);float y=mod(aS.z+uT*(.08+aS.y*.05),2.4)-1.2;vec3 p=vec3(aS.y*cos(a),y,aS.y*sin(a));vH=aS.x;vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=max(2.,uPx*.45*uD0/max(-mv.z,.1));}",
+   fragmentShader:"varying float vH;uniform float uT;void main(){vec2 q=gl_PointCoord-.5;float d=length(q);if(d>.5)discard;vec3 c=.55+.45*cos(6.283*(vH/6.283+uT*.05+vec3(0.,.33,.67)));gl_FragColor=vec4(c,.7*(1.-d*2.));}",
+   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));pts2.frustumCulled=false;g.add(pts2)},
+ /* renders the model with the SAME camera maths as the old projector, so labels and taps still line up */
+ frame(m,W,H,cy,s,yaw,pt,ex,rev,sc,bob,sel,lis,t){
+  try{if(!this.ready())return false;const R=this.r,U=this.U,cam=this.cam;
+   const key=W+"x"+H+"x"+dpr;if(key!==this.sz){this.sz=key;R.setPixelRatio(dpr);R.setSize(W,H,false)}
+   if(this.m!==m){this.m=m;this.build(m)}
+   const D=W*.9/s;cam.fov=2*Math.atan(H/(1.8*W))*57.29578;cam.aspect=W/H;cam.position.set(0,0,D);cam.setViewOffset(W,H,0,-(cy-H/2+bob),W,H);
+   const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pt),sp=Math.sin(pt),tr=(a,b,c)=>{const px=a*cs+c*sn,pz=-a*sn+c*cs;return new THREE.Vector3(px,b*cp-pz*sp,-(b*sp+pz*cp))};
+   this.g.matrix.makeBasis(tr(1,0,0),tr(0,1,0),tr(0,0,1));this.g.matrixWorldNeedsUpdate=true;
+   U.uT.value=t;U.uRev.value=rev;U.uScan.value=sc;U.uD0.value=D;U.uPx.value=(window.__LOW?5:6)*dpr;U.uLis.value=lis?1:0;
+   this.parts.forEach((o,i)=>{const p=o.p,on=i===sel?1:0,dm=sel>=0&&!on?.35:1;o.pg.position.set(p.dir[0]*ex,p.dir[1]*ex,p.dir[2]*ex);o.un.uSel.value=on;o.un.uDim.value=dm;o.unp.uSel.value=on;o.unp.uDim.value=dm});
+   R.render(this.sc,cam);return true
+  }catch(e){this.fail=true;this.show(false);return false}}
+};
+setTimeout(()=>T3.load(),2500);
+function hud(W,H,t,m,yaw,pt){x.save();x.globalAlpha=.9;x.strokeStyle="#00e5ff";x.fillStyle="#00e5ff";x.lineWidth=1.5;const L=18,M=8;
+ [[M,M,1,1],[W-M,M,-1,1],[M,H-M,1,-1],[W-M,H-M,-1,-1]].forEach(q=>{x.beginPath();x.moveTo(q[0],q[1]+q[3]*L);x.lineTo(q[0],q[1]);x.lineTo(q[0]+q[2]*L,q[1]);x.stroke()});
+ x.font="10px monospace";x.textAlign="center";x.globalAlpha=.75;x.fillText("NOVEX HOLO  |  PARTS "+m.P.length+"  |  YAW "+(((yaw*57.3)%360+360)%360|0)+"\u00b0  |  PITCH "+(pt*57.3|0)+"\u00b0",W/2,H-12);x.restore()}
 function drawM(W,H,cx,cy,by,t,rgb){
   const m=model;if(HT&&HT.on)handStep(W,H);
   m.ex+=(m.exT-m.ex)*.08;const ex=m.ex,dt=Math.min(.05,t-(m.lt||t));m.lt=t;
   if(auto&&sel<0&&Date.now()-lastInt>3500)m.ph=(m.ph||0)+dt;
   const s=Math.min(W,H*.9)*.34*zm*(1-.28*ex)*(labels?.74:1),yaw=(m.sway?Math.sin((m.ph||0)*.6)*.9:(m.ph||0)*.7)+dY,pt=cl((m.pitch==null?.14:m.pitch)+dP,-1.3,1.3),cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pt),sp=Math.sin(pt);
   const rev=Math.min(1.08,(performance.now()-m.t0)/1500),sc=(t*.4)%1.4-.2,fl=(.85+.15*Math.random())*(.92+.08*Math.sin(t*3)),bob=Math.sin(t*1.6)*s*.03,V=m.V,X=m.X,Y=m.Y,Z=m.Z;
-  const gr=x.createRadialGradient(cx,cy,4,cx,cy,s*1.7);gr.addColorStop(0,"rgba(60,190,255,.22)");gr.addColorStop(.5,"rgba(120,60,255,.08)");gr.addColorStop(1,"rgba(0,0,0,0)");x.globalAlpha=1;x.fillStyle=gr;x.fillRect(0,0,W,H);
+  const u3=T3.frame(m,W,H,cy,s,yaw,pt,ex,rev,sc,bob,sel,lis,t);
+  if(!u3){const gr=x.createRadialGradient(cx,cy,4,cx,cy,s*1.7);gr.addColorStop(0,"rgba(60,190,255,.22)");gr.addColorStop(.5,"rgba(120,60,255,.08)");gr.addColorStop(1,"rgba(0,0,0,0)");x.globalAlpha=1;x.fillStyle=gr;x.fillRect(0,0,W,H)}
   const pj=(a,b,c)=>{const px=a*cs+c*sn,pz=-a*sn+c*cs,qy=b*cp-pz*sp,qz=b*sp+pz*cp,f=1/(1+qz*s/(W*.9));return[cx+px*s*f,cy-qy*s*f+bob,qz]};
   for(const p of m.P){const ox=p.dir[0]*ex,oy=p.dir[1]*ex,oz=p.dir[2]*ex;for(let i=p.v0;i<p.v1;i++){const q=pj(V[i*3]+ox,V[i*3+1]+oy,V[i*3+2]+oz);X[i]=q[0];Y[i]=q[1];Z[i]=q[2]}}
-  const vis=i=>(V[i*3+1]+1)/2<=rev;
+  if(!u3){const vis=i=>(V[i*3+1]+1)/2<=rev;
   m.P.forEach((p,pi)=>{const on=pi===sel,dim=sel>=0&&!on?.35:1;
     for(let bk=0;bk<3;bk++){x.beginPath();for(let k=p.e0;k<p.e1;k++){const e=m.E[k];if(!vis(e[0])||!vis(e[1]))continue;const d=(Z[e[0]]+Z[e[1]])/2;if((d<-.35?0:d<.35?1:2)!==bk)continue;x.moveTo(X[e[0]],Y[e[0]]);x.lineTo(X[e[1]],Y[e[1]])}
-      x.strokeStyle=on?"#fff":p.c;x.lineJoin="round";const al=[1,.65,.38][bk]*fl*dim;x.lineWidth=on?7:5;x.globalAlpha=al*.16;x.stroke();x.lineWidth=on?2.2:1.4;x.globalAlpha=al;x.stroke()}
+      x.strokeStyle=on?"#fff":p.c;x.lineJoin="round";const al=[1,.65,.38][bk]*fl*dim;if(!window.__LOW||on){x.lineWidth=on?7:5;x.globalAlpha=al*.16;x.stroke()}x.lineWidth=on?2.2:1.4;x.globalAlpha=al;x.stroke()}
     for(let i=p.v0;i<p.v1;i++){const h=(V[i*3+1]+1)/2;if(h>rev)continue;const lead=Math.abs(h-rev)<.05||Math.abs(h-sc)<.02,r=lead?4:on?2.6:1.8;x.globalAlpha=(lead?1:cl(.8-Z[i]*.3,.25,.9))*fl*dim;x.fillStyle=lead||on?"#fff":"#dff";x.fillRect(X[i]-r/2,Y[i]-r/2,r,r)}});
   for(const q of PT){q.y+=q.v*.016;if(q.y>1.1)q.y=-1;const a=q.a+t*q.w,u=pj(q.r*Math.cos(a),q.y,q.r*Math.sin(a));x.globalAlpha=.6*fl;x.fillStyle=`hsl(${(q.a*57+t*50)%360},100%,68%)`;x.fillRect(u[0],u[1],2,2)}
   x.lineWidth=1.2;x.setLineDash([10,9]);for(let k=0;k<3;k++){x.strokeStyle=["#00e5ff","#ff4bd8","#ffd24a"][k];x.globalAlpha=.5;x.lineDashOffset=-t*(25+k*15)*(k%2?-1:1);x.beginPath();x.ellipse(cx,by,W*(.17+k*.05),H*(.038+k*.01),0,0,TAU);x.stroke()}x.setLineDash([]);
-  if(lis){x.strokeStyle="#fff";x.globalAlpha=.5+.4*Math.sin(t*8);x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*.36,H*.075,0,0,TAU);x.stroke()}
+  if(lis){x.strokeStyle="#fff";x.globalAlpha=.5+.4*Math.sin(t*8);x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*.36,H*.075,0,0,TAU);x.stroke()}}
   x.globalCompositeOperation="source-over";
   if(labels)drawLabels(m,W,H,cx,pj,ex);
+  if(u3)hud(W,H,t,m,yaw,pt);
   if(!labels&&sel>=0&&m.P[sel]){const p=m.P[sel],c=pj(p.ctr[0]+p.dir[0]*ex,p.ctr[1]+p.dir[1]*ex,p.ctr[2]+p.dir[2]*ex),cw=Math.min(W*.92,340),L=wrapT(p.d,Math.floor(cw/8)),ch=40+L.length*17,cx0=(W-cw)/2,cy0=H*.03;
     x.globalAlpha=1;x.strokeStyle="#fff";x.lineWidth=1.5;x.beginPath();x.arc(c[0],c[1],9,0,TAU);x.moveTo(c[0],c[1]-9);x.lineTo(c[0],cy0+ch);x.stroke();
     x.fillStyle="rgba(3,20,38,.88)";x.strokeStyle="#00e5ff";x.beginPath();x.rect(cx0,cy0,cw,ch);x.fill();x.stroke();x.textAlign="left";x.fillStyle="#00e5ff";x.font="bold 14px monospace";x.fillText(p.n.toUpperCase(),cx0+12,cy0+22);x.fillStyle="#e8faff";x.font="12px monospace";L.forEach((l,i)=>x.fillText(l,cx0+12,cy0+42+i*17))}
@@ -1557,7 +1630,7 @@ function drawLabels(m,W,H,cx,pj,ex){
       x.fillStyle=on?"#fff":o.p.c;x.font="bold 11px monospace";x.fillText(o.p.n.toUpperCase().slice(0,Math.floor((bw-12)/6.6)),bx+7,o.y+15);
       x.fillStyle="#d8f6ff";x.font="10px monospace";o.L.forEach((l,i)=>x.fillText(l,bx+7,o.y+29+i*12))}}
 }
-function startListen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||rec)return;const r=new SR();r.lang=document.getElementById("lang").value;r.continuous=true;r.interimResults=false;rec=r;lis=true;
+function startListen(){if(window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available())return;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||rec)return;const r=new SR();r.lang=document.getElementById("lang").value;r.continuous=true;r.interimResults=false;rec=r;lis=true;
   r.onresult=e=>{const v=e.results[e.results.length-1][0].transcript.trim();if(!v||speechSynthesis.speaking||(window.__nxAu&&!window.__nxAu.paused))return;const q=v.replace(/jarvis|जार्विस/ig,"").trim();if(holoCmd(q))return;if(/(hologram|holo|होलोग्राम|banao|bana |dikhao|बनाओ|दिखाओ|show|make|create|build)/i.test(q)&&extractObj(q))makeHolo(q)};
   r.onend=()=>{if(rec===r)setTimeout(()=>{if(rec===r)try{r.start()}catch{}},300)};r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec=null;lis=false}};try{r.start()}catch{}}
 function stopListen(){const r=rec;rec=null;lis=false;if(r)try{r.stop()}catch{}}
@@ -1631,10 +1704,20 @@ async function makeHolo(raw){
   img=null;pts=[];model=buildModel(name,parts,hit&&hit[2],hit&&hit[3]);dY=0;dP=0;sel=-1;tourId++;
   const sm=HOLO_META&&HOLO_META.summary?" "+HOLO_META.summary:"";
   holoMsg((hiL()?`${name} hologram taiyaar hai.`:`${name} hologram ready.`)+sm);
+  try{partsPanel()}catch(e){}
   try{const P=(model&&model.P)||[],seen={},rows=P.filter(q=>q.n&&!seen[q.n+"|"+q.d]&&(seen[q.n+"|"+q.d]=1)).slice(0,40).map((q,i)=>(i+1)+". "+q.n+(q.d?": "+q.d:""));
     if(rows.length)addMessage(((HOLO_META&&HOLO_META.title)||name)+"\n"+(HOLO_META&&HOLO_META.summary?HOLO_META.summary+"\n\n":"\n")+(hiL()?"Is hologram ke parts:\n":"Parts of this hologram:\n")+rows.join("\n"),"bot")}catch(e){}
 }
+
+function partsPanel(){
+  let el=document.getElementById("jvParts");
+  if(!el){el=document.createElement("div");el.id="jvParts";el.style.cssText="margin:10px 0;max-height:46vh;overflow:auto;border:1px solid rgba(0,229,255,.35);border-radius:14px;background:rgba(3,20,38,.9);font:12px/1.45 monospace;color:#d8f6ff";wrap.after(el)}
+  const P=(model&&model.P)||[];
+  el.innerHTML='<div style="position:sticky;top:0;padding:8px 12px;background:#031426;color:#00e5ff;font-weight:bold;letter-spacing:.08em">PARTS LIST · '+P.length+' (tap = highlight + speak)</div>'+P.map((q,i)=>'<div data-i="'+i+'" style="padding:8px 12px;border-top:1px solid rgba(0,229,255,.12);cursor:pointer"><b style="color:'+(q.c||"#00e5ff")+'">'+(i+1)+'. '+String(q.n||"").toUpperCase().replace(/[<>&]/g,"")+'</b><br>'+String(q.d||"").replace(/[<>&]/g,"")+'</div>').join("");
+  el.onclick=e=>{const d=e.target.closest("[data-i]");if(!d)return;sel=+d.dataset.i;lastInt=Date.now();const q=P[sel];if(q)speak(q.n+". "+(q.d||""))};
+}
 function holoMic(){
+  if(window.NovexPhone&&window.NovexPhone.available&&window.NovexPhone.available()){window.onHoloSpeech=v=>{lis=false;v=(v||"").trim();if(v&&!holoCmd(v))makeHolo(v)};lis=true;NovexPhone.listenTag("holo",document.getElementById("lang").value);return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||lis)return;
   const r=new SR();r.lang=document.getElementById("lang").value;r.interimResults=false;lis=true;
   r.onresult=e=>{const v=e.results[0][0].transcript;if(!holoCmd(v))makeHolo(v)};r.onerror=r.onend=()=>{lis=false};try{r.start()}catch{lis=false}}
@@ -1646,11 +1729,12 @@ function draw(ms){
   const W=hc.clientWidth,H=hc.clientHeight;if(!W||hc.width!==Math.round(W*dpr))fit();
   const t=ms/1000,cx=W/2,cy=H*.46,by=H*.88,rgb=RGB[tint];
   x.globalCompositeOperation="source-over";x.globalAlpha=1;
-  const g=x.createRadialGradient(cx,H*.5,10,cx,H*.5,H*.85);g.addColorStop(0,"#031a2b");g.addColorStop(1,"#010509");x.fillStyle=g;x.fillRect(0,0,W,H);
+  const want3=!!(model&&T3.ready());T3.show(want3);if(want3)x.clearRect(0,0,W,H);
+  const g=x.createRadialGradient(cx,H*.5,10,cx,H*.5,H*.85);g.addColorStop(0,"#031a2b");g.addColorStop(1,"#010509");if(!want3){x.fillStyle=g;x.fillRect(0,0,W,H)}
   x.globalCompositeOperation="lighter";
-  const bm=x.createLinearGradient(0,by,0,cy-H*.38);bm.addColorStop(0,`rgba(${rgb},.22)`);bm.addColorStop(1,`rgba(${rgb},0)`);
+  if(!want3){const bm=x.createLinearGradient(0,by,0,cy-H*.38);bm.addColorStop(0,`rgba(${rgb},.22)`);bm.addColorStop(1,`rgba(${rgb},0)`);
   x.fillStyle=bm;x.beginPath();x.moveTo(cx-W*.14,by);x.lineTo(cx+W*.14,by);x.lineTo(cx+W*.3,cy-H*.38);x.lineTo(cx-W*.3,cy-H*.38);x.fill();
-  for(let k=0;k<3;k++){x.strokeStyle=`rgba(${rgb},${.8-k*.22})`;x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*(.14+k*.035),H*(.03+k*.008),0,0,TAU);x.stroke()}
+  for(let k=0;k<3;k++){x.strokeStyle=`rgba(${rgb},${.8-k*.22})`;x.lineWidth=2;x.beginPath();x.ellipse(cx,by,W*(.14+k*.035),H*(.03+k*.008),0,0,TAU);x.stroke()}}
   if(!model&&!pts.length)idle();
   if(model){drawM(W,H,cx,cy,by,t,rgb)}else if(pts.length){
     const s=Math.min(W,H)*.66/Math.max(iw,ih),yaw=(auto?Math.sin(t*.6)*.7:0)+dY,cs=Math.cos(yaw),sn=Math.sin(yaw),sy=(t*.3)%1.2-.1,fl=.88+.12*Math.random();
@@ -2639,6 +2723,27 @@ window.askJarvis=async m=>{
   if(/^voice test$/i.test(raw)){diag();return}
   return prev(m);
 };
+})();
+</script>
+<script>
+/* NOVEX v2: mic error reporting, live "heard" text, call notes command */
+(()=>{
+let lastErr=0;
+window.onNativeSpeechError=c=>{if(Date.now()-lastErr<30000)return;lastErr=Date.now();
+  const m={mic_permission:"Boss, microphone permission band hai. Phone Settings > Apps > NOVEX Jarvis > Permissions > Microphone > Allow.",
+  network:"Boss, voice engine ko internet chahiye. Wi-Fi ya data check kijiye aur Google app / Speech Services update rakhiye.",
+  no_engine:"Boss, is phone me speech recognition engine nahi mila. Play Store se Google Speech Services install kijiye.",
+  busy:"Mic abhi kisi aur service ke paas hai. Ek second rukiye aur dobara boliye."};
+  addMessage(m[c]||"Mic error: "+c,"bot")};
+window.onNativePartial=t=>{try{setStatus("SUN RAHA HOON: "+String(t).slice(0,38))}catch(e){}};
+window.onNativeReady=()=>{try{setStatus("LISTENING... BOLIYE")}catch(e){}};
+const prev2=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m||"").trim();
+  if(/(call\s*(notes?|history|log|summary)|kal kisne call|kisne kisne call|calls? ki list)/i.test(raw)&&window.NovexPhone&&NovexPhone.callNotes){
+    const t=NovexPhone.callNotes();addMessage(raw,"user");addMessage("Call notes:\n"+t,"bot");
+    try{if(typeof speak==="function")speak(t.split("\n").slice(0,3).join(". "))}catch(e){}return}
+  return prev2(m)};
 })();
 </script>
 </body>
