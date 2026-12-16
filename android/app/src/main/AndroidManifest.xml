@@ -64,6 +64,9 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
+        <receiver android:name=".CallNotes" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
+        </receiver>
         <receiver
             android:name=".CallReceiver"
             android:exported="false" />

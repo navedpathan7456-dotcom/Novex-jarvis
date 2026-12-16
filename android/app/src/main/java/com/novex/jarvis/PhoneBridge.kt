@@ -180,26 +180,64 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         return "OK: Background mode is off."
     }
 
+    private var srActive: SpeechRecognizer? = null
+
     @JavascriptInterface
-    fun listen(lang: String) {
+    fun listen(lang: String) = listenTag("", lang)
+
+    /** Native listening. tag "" -> window.onNativeSpeech, tag "holo" -> window.onHoloSpeech. Errors are reported instead of staying silent. */
+    @JavascriptInterface
+    fun listenTag(tag: String, lang: String) {
         if (!trusted) return
         main.post {
+            fun deliver(t: String) {
+                val fn = if (tag == "holo") "onHoloSpeech" else "onNativeSpeech"
+                js("window.$fn&&window.$fn(" + JSONObject.quote(t) + ")")
+            }
+            fun err(code: String) { js("window.onNativeSpeechError&&window.onNativeSpeechError(" + JSONObject.quote(code) + ")") }
+            if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { err("mic_permission"); deliver(""); return@post }
+            if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { err("no_engine"); deliver(""); return@post }
+            try { srActive?.cancel(); srActive?.destroy() } catch (_: Exception) {}
+            BackgroundService.inst?.pause()
             val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
-            fun done(t: String) { js("window.onNativeSpeech&&window.onNativeSpeech(" + JSONObject.quote(t) + ")"); sr.destroy() }
+            srActive = sr
+            var finished = false
+            fun finish(t: String) {
+                if (finished) return
+                finished = true
+                deliver(t)
+                try { sr.destroy() } catch (_: Exception) {}
+                if (srActive === sr) srActive = null
+            }
             sr.setRecognitionListener(object : RecognitionListener {
-                override fun onResults(b: Bundle?) { done(Hear.best(b)) }
-                override fun onError(e: Int) { done("") }
-                override fun onReadyForSpeech(p: Bundle?) {}
+                override fun onResults(b: Bundle?) { finish(Hear.best(b)) }
+                override fun onError(e: Int) {
+                    when (e) {
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> err("network")
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> err("mic_permission")
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> err("busy")
+                    }
+                    finish("")
+                }
+                override fun onReadyForSpeech(p: Bundle?) { js("window.onNativeReady&&window.onNativeReady()") }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(v: Float) {}
                 override fun onBufferReceived(b: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onPartialResults(b: Bundle?) {}
+                override fun onPartialResults(b: Bundle?) {
+                    val l = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    if (!l.isNullOrEmpty()) js("window.onNativePartial&&window.onNativePartial(" + JSONObject.quote(l[0]) + ")")
+                }
                 override fun onEvent(t: Int, b: Bundle?) {}
             })
-            sr.startListening(Hear.intent(lang))
+            // safety net: never leave the mic hanging for more than 20 seconds
+            main.postDelayed({ if (!finished) { try { sr.stopListening() } catch (_: Exception) {}; main.postDelayed({ finish("") }, 1500) } }, 20000)
+            try { sr.startListening(Hear.intent(lang)) } catch (e: Exception) { err("busy"); finish("") }
         }
     }
+
+    @JavascriptInterface
+    fun callNotes(): String = if (trusted) CallNotes.text(ctx, 15) else ""
 
     private fun global(code: Int, ok: String): String {
         val s = acc ?: return needAcc()
