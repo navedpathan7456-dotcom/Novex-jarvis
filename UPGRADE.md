@@ -33,3 +33,11 @@
 - Hologram ab three.js (WebGL) se banta hai: scan-line sweep, reveal effect, flicker, depth fade, glow dots, projector base ke 3 rings, light beam, floating particles, HUD corners + telemetry.
 - Labels, tap-to-select, explode, hand control pehle jaisi hi chalti hain (camera maths same rakha hai).
 - Agar phone me WebGL ya internet (three.js load) na ho to purana renderer apne aap chalta hai.
+
+## v2 Face ID (Jarvis aapko pehchane)
+- Bolo ya likho: **"mera chehra save karo"** (ya chips me SAVE MY FACE dabao). Camera khulta hai, 5 pose (seedha, left, right, upar, muskurana) me chehra leta hai.
+- Save sirf 128 numbers ka template hota hai, phone ke andar (localStorage). Photo save nahi hoti aur kuch upload nahi hota.
+- App kholne ke ~6 sec baad Jarvis chupke se check karta hai: pehchana to "Welcome back, Boss", nahi pehchana to batata hai.
+- Commands: "mujhe pehchano" / "face check", "face recognition off/on", "face delete karo".
+- Library: @vladmandic/face-api 1.7.13 (jsDelivr se pehli baar ~7 MB models download hote hain, phir cache).
+- **Zaroori**: ye chehra pehchaan Jarvis ko Boss se baat karne ke liye hai, security lock nahi. Photo dikhakar dhoka diya ja sakta hai. Asli lock phone ka apna Face Lock hi hai (Settings me ON rakhein).

@@ -2746,5 +2746,96 @@ window.askJarvis=async m=>{
   return prev2(m)};
 })();
 </script>
+<script>
+/* NOVEX v2 FACE ID: Boss ka chehra ek baar save, phir Jarvis pehchanta hai.
+   Sirf 128 numbers ka template phone ke andar (localStorage) rehta hai. Photo save nahi hoti, kuch upload nahi hota. */
+(()=>{
+const KEY="nx_face_v1",AUTO="nx_face_auto",BASE="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13",THR=.5;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const say=t=>{try{addMessage(t,"bot")}catch(e){}try{window.speak(t)}catch(e){}};
+const saved=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
+const dist=(a,b)=>{let s=0;for(let i=0;i<128;i++){const d=a[i]-b[i];s+=d*d}return Math.sqrt(s)};
+const best=d=>{let m=9;for(const t of saved())m=Math.min(m,dist(d,t));return m};
+let lib=null,busy=false;
+function load(){
+  if(lib)return lib;
+  lib=new Promise((ok,no)=>{if(window.faceapi){ok();return}const s=document.createElement("script");s.src=BASE+"/dist/face-api.js";s.onload=ok;s.onerror=()=>no(new Error("lib"));document.head.appendChild(s)})
+   .then(()=>Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(BASE+"/model"),faceapi.nets.faceLandmark68TinyNet.loadFromUri(BASE+"/model"),faceapi.nets.faceRecognitionNet.loadFromUri(BASE+"/model")]));
+  lib.catch(()=>{lib=null});return lib}
+async function cam(){
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:480},height:{ideal:480}},audio:false});
+  const v=document.createElement("video");v.setAttribute("playsinline","");v.muted=true;v.srcObject=st;await v.play();
+  return{v,stop(){st.getTracks().forEach(t=>t.stop());v.srcObject=null}}}
+const look=v=>faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:.5})).withFaceLandmarks(true).withFaceDescriptors();
+const why=e=>e&&(e.name==="NotAllowedError"||e.name==="SecurityError")?"camera permission band hai (Settings > Apps > NOVEX Jarvis > Camera).":"internet ya camera me dikkat hai, dobara try kijiye.";
+
+async function enroll(){
+  if(busy)return;busy=true;let c=null,ov=null;
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say("Boss, is phone me camera access nahi mil raha.");return}
+    say("Boss, chehra save kar raha hoon. Roshni me aur akele camera ke saamne aaiye.");
+    await load();c=await cam();
+    ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#02060c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:15px monospace;color:#d8f6ff;padding:16px;text-align:center";
+    c.v.style.cssText="width:min(78vw,330px);height:min(78vw,330px);object-fit:cover;border-radius:50%;border:3px solid #00e5ff;box-shadow:0 0 40px #00e5ff55;transform:scaleX(-1)";
+    const ttl=document.createElement("div"),msg=document.createElement("div"),bar=document.createElement("div"),cb=document.createElement("button");
+    ttl.textContent="NOVEX FACE ID";ttl.style.cssText="color:#00e5ff;letter-spacing:.15em;font-weight:bold";
+    msg.style.cssText="min-height:40px;font-size:16px";bar.style.cssText="letter-spacing:.3em;color:#00e5ff";
+    cb.textContent="Cancel";cb.style.cssText="padding:10px 26px;border-radius:30px;border:1px solid #00e5ff66;background:transparent;color:#d8f6ff";
+    let stop=false;cb.onclick=()=>{stop=true};
+    ov.append(ttl,c.v,msg,bar,cb);document.body.appendChild(ov);
+    const steps=["Seedha camera me dekhiye","Chehra thoda left ghumaiye","Chehra thoda right ghumaiye","Thoda upar dekhiye","Halka sa muskuraiye"],S=[];
+    for(let i=0;i<steps.length&&!stop;i++){
+      msg.textContent=steps[i];await sleep(i?1600:700);
+      let got=null;
+      for(let k=0;k<30&&!got&&!stop;k++){
+        const r=await look(c.v);
+        if(r.length===1&&r[0].detection.score>.6&&r[0].detection.box.width>(c.v.videoWidth||300)*.25)got=r[0].descriptor;
+        else{msg.textContent=steps[i]+(r.length>1?"  (frame me sirf ek chehra)":r.length===0?"  (chehra dikh nahi raha)":"  (thoda kareeb aaiye)");await sleep(350)}}
+      if(!got)break;
+      S.push(Array.from(got,v=>+v.toFixed(4)));bar.textContent="\u25cf".repeat(S.length)+"\u25cb".repeat(steps.length-S.length)}
+    if(S.length>=4){localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(AUTO,"1");say("Boss, aapka chehra save ho gaya. Ab main aapko pehchan lunga.")}
+    else say(stop?"Theek hai Boss, chehra save nahi kiya.":"Chehra theek se nahi mil paya. Roshni badhaiye aur dobara boliye: mera chehra save karo.")
+  }catch(e){say("Boss, chehra save nahi ho paya: "+why(e))}
+  finally{if(c)c.stop();if(ov)ov.remove();busy=false}}
+
+async function recognize(ms,quiet){
+  if(busy)return null;
+  if(!saved().length){if(!quiet)say("Boss, pehle bolo: mera chehra save karo.");return null}
+  busy=true;let c=null;
+  try{
+    await load();c=await cam();const t0=Date.now();let hits=0,bd=9;
+    while(Date.now()-t0<ms){
+      const r=await look(c.v);
+      if(r.length===1){const d=best(r[0].descriptor);bd=Math.min(bd,d);if(d<THR){if(++hits>=2)return{boss:true,d:bd}}else hits=0}
+      await sleep(300)}
+    return{boss:false,seen:bd<9,d:bd}
+  }catch(e){if(!quiet)say("Boss, face check nahi chal paya: "+why(e));return null}
+  finally{if(c)c.stop();busy=false}}
+
+async function check(quiet){
+  try{setStatus("FACE SCAN...")}catch(e){}
+  const r=await recognize(6000,quiet);
+  try{setStatus("SYSTEM READY")}catch(e){}
+  if(!r)return;window.__bossSeen=!!r.boss;
+  if(r.boss)say("Pehchan liya. Welcome back, Boss.");
+  else if(r.seen)say("Boss, main is chehre ko pehchan nahi paya.");
+  else if(!quiet)say("Mujhe koi chehra dikha nahi. Camera ke saamne aaiye.")}
+
+const prevF=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m||"").trim(),Fc=/(face|chehra|chehre|\u091a\u0947\u0939\u0930\u093e|\u091a\u0947\u0939\u0930\u0947)/i;
+  if(Fc.test(raw)){
+    if(/(delete|hata|remove|mita|reset|clear)/i.test(raw)){addMessage(raw,"user");localStorage.removeItem(KEY);say("Theek hai Boss, aapka saved chehra hata diya.");return}
+    if(/(recognition|scan|check|id).*(off|band)|(off|band).*(recognition|scan|id)/i.test(raw)){addMessage(raw,"user");localStorage.setItem(AUTO,"0");say("Face recognition band kar diya. Ab app kholne par chehra check nahi hoga.");return}
+    if(/(recognition|scan|check|id).*(\bon\b|chalu|start)/i.test(raw)){addMessage(raw,"user");localStorage.setItem(AUTO,"1");say("Face recognition chalu kar diya.");return}
+    if(/(save|enroll|register|yaad|record|set ?up|banao|add)/i.test(raw)){addMessage(raw,"user");enroll();return}
+    if(/(check|scan|recogni|pehchan|pahchan)/i.test(raw)){addMessage(raw,"user");check(false);return}}
+  if(/(mujhe|mujhko)\s*(pehchan|pahchan)|who am i|main kaun/i.test(raw)){addMessage(raw,"user");check(false);return}
+  return prevF(m)};
+const ch=document.querySelector(".chips");
+if(ch){const b=document.createElement("button");b.className="chip";b.textContent="SAVE MY FACE";b.onclick=enroll;ch.appendChild(b)}
+setTimeout(()=>{if(saved().length&&localStorage.getItem(AUTO)!=="0"&&!document.hidden)check(true)},6000);
+})();
+</script>
 </body>
 </html>
