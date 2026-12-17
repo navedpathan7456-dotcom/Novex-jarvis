@@ -68,7 +68,7 @@ class BackgroundService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private var sr: SpeechRecognizer? = null
-    private var tts: TextToSpeech? = null
+    private var tts: JTts? = null
     private var speaking = false
     private var running = false
     private var armedUntil = 0L
@@ -107,7 +107,7 @@ class BackgroundService : Service() {
         initVosk()
         initCallAssistant()
         main.postDelayed(watchdog, 60000)
-        tts = TextToSpeech(this) { st ->
+        tts = JTts(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.setLanguage(Locale("en", "IN"))
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

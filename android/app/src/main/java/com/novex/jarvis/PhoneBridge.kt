@@ -109,7 +109,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         if (trusted) ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).edit().putString("token", token).apply()
     }
 
-    private var tts: TextToSpeech? = null
+    private var tts: JTts? = null
     private var ttsReady = false
     private var pendingSpeech: Pair<String, String>? = null
 
@@ -125,7 +125,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         if (!trusted) return
         main.post {
             if (tts == null) {
-                tts = TextToSpeech(ctx) { s ->
+                tts = JTts(ctx) { s ->
                     if (s == TextToSpeech.SUCCESS) {
                         ttsReady = true
                         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -238,6 +238,19 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
 
     @JavascriptInterface
     fun callNotes(): String = if (trusted) CallNotes.text(ctx, 15) else ""
+
+    /** "default=<package>;engines=<pkg>,<pkg>" - which speech engines are installed and which one is the default. */
+    @JavascriptInterface
+    fun ttsInfo(): String {
+        if (!trusted) return ""
+        return try {
+            val t = TextToSpeech(ctx, null)
+            val d = t.defaultEngine ?: ""
+            val e = t.engines.joinToString(",") { it.name }
+            t.shutdown()
+            "default=$d;engines=$e"
+        } catch (e: Exception) { "" }
+    }
 
     private fun global(code: Int, ok: String): String {
         val s = acc ?: return needAcc()

@@ -76,7 +76,7 @@ class CallReceiver : BroadcastReceiver() {
 
 class JarvisCallActivity : Activity() {
     private var ringtone: Ringtone? = null
-    private var tts: TextToSpeech? = null
+    private var tts: JTts? = null
     private val h = Handler(Looper.getMainLooper())
 
     @Suppress("DEPRECATION")
@@ -125,8 +125,8 @@ class JarvisCallActivity : Activity() {
     private fun answer(msg: String) {
         stopRing()
         JarvisCall.cancelNotification(this)
-        tts = TextToSpeech(this) { st ->
-            if (st != TextToSpeech.SUCCESS) { finish(); return@TextToSpeech }
+        tts = JTts(this) { st ->
+            if (st != TextToSpeech.SUCCESS) { finish(); return@JTts }
             tts?.language = Locale("en", "IN")
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
