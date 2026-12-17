@@ -1213,7 +1213,7 @@ if(!matchMedia("(display-mode: standalone)").matches&&!navigator.standalone)mk("
 /* BETTER VOICE: picks the most natural voice, cleans text, speaks in chunks, VOICE/SPEED chips */
 (()=>{
 if(!("speechSynthesis" in window))return;
-const KEY={rate:"nx_rate",en:"nx_voice_en",hi:"nx_voice_hi"};
+const KEY={rate:"nx_rate",pitch:"nx_pitch",en:"nx_voice_en",hi:"nx_voice_hi"};
 const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch{return d}},lsw=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 let voices=[];
 const load=()=>{voices=speechSynthesis.getVoices()||[]};load();
@@ -1248,7 +1248,7 @@ window.speak=function(text){
   const v=pick(),rate=parseFloat(ls(KEY.rate,".93"))||1;
   parts.forEach((p,i)=>{
     const u=new SpeechSynthesisUtterance(p);
-    u.lang=v?v.lang:lang();if(v)u.voice=v;u.rate=rate;u.pitch=1;u.volume=1;
+    u.lang=v?v.lang:lang();if(v)u.voice=v;u.rate=rate;u.pitch=parseFloat(ls(KEY.pitch,".85"))||1;u.volume=1;
     if(i===0)u.onstart=()=>{setStatus("JARVIS SPEAKING...");$("voiceMetric").textContent=$("liveVoice").textContent="ACTIVE"};
     if(i===parts.length-1)u.onend=()=>{setStatus("SYSTEM READY");$("voiceMetric").textContent=$("liveVoice").textContent="READY"};
     u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")setStatus("VOICE ERROR")};
@@ -1266,6 +1266,10 @@ mk("VOICE",()=>{
 mk("SPEED",()=>{
   const r=[.85,.93,1.1,1.25],cur=parseFloat(ls(KEY.rate,".93"))||1,n=r[(r.indexOf(cur)+1)%r.length]||1;
   lsw(KEY.rate,String(n));addMessage("Speed: "+n+"x","bot");sample();
+});
+mk("DEEP",()=>{
+  const r=[.7,.8,.85,.95,1.1],cur=parseFloat(ls(KEY.pitch,".85"))||1,n=r[(r.indexOf(cur)+1)%r.length]||.85;
+  lsw(KEY.pitch,String(n));addMessage("Voice depth (pitch): "+n,"bot");sample();
 });
 })();
 </script>
@@ -2835,6 +2839,30 @@ window.askJarvis=async m=>{
 const ch=document.querySelector(".chips");
 if(ch){const b=document.createElement("button");b.className="chip";b.textContent="SAVE MY FACE";b.onclick=enroll;ch.appendChild(b)}
 setTimeout(()=>{if(saved().length&&localStorage.getItem(AUTO)!=="0"&&!document.hidden)check(true)},6000);
+})();
+</script>
+<script>
+/* NOVEX v2: JARVIS VOICE SETUP. Offline British "Jarvis" voice (Sherpa-onnx Piper engine) becomes the phone's speech engine, so
+   app replies, hologram and call-mode greeting all use it. Free, offline, no limits. */
+(()=>{
+const PAGE="https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html";
+const info=()=>{try{const r=(window.NovexPhone&&NovexPhone.ttsInfo&&NovexPhone.ttsInfo())||"";const m=/default=([^;]*);engines=(.*)/.exec(r)||[];return{d:m[1]||"",e:(m[2]||"").split(",").filter(Boolean)}}catch(e){return{d:"",e:[]}}};
+const say=(t,v)=>{addMessage(t,"bot");if(v){try{window.speak(t)}catch(e){}}};
+function setup(){
+  if(!(window.NovexPhone&&NovexPhone.ttsInfo)){say("Boss, ye setup sirf Android app (APK) ke andar chalta hai.");return}
+  const i=info(),sh=i.e.find(x=>/sherpa|k2fsa/i.test(x)),gg=i.e.find(x=>x==="com.google.android.tts");
+  let m="Jarvis awaaz status:\nEnglish (British Jarvis): "+(sh?"READY":"NAHI - engine install karo")+"\nHindi (Google): "+(gg?"READY":"NAHI - Play Store se Google Speech Services install karo");
+  if(!sh)m+="\n\nEnglish ke liye: browser me kholo "+PAGE+" , arm64-v8a + en + tts-engine + vits-piper-en_GB (alan ya British male) APK install karo. Default engine badalna zaroori nahi, app khud sahi engine chunta hai.";
+  if(gg)m+="\n\nHindi awaaz behtar karne ke liye Text-to-speech settings > Google > Install voice data > Hindi (India).";
+  say(m,!!sh&&!!gg);
+  if(gg){try{NovexPhone.openTtsSettings()}catch(e){}}
+}
+const prevV=window.askJarvis;
+window.askJarvis=async m=>{const raw=String(m||"").trim();
+  if(/(jarvis|real|british|ironman|iron man).*(voice|awaaz|awaz|avaaz)|(voice|awaaz|awaz).*(setup|set up|lagao|install|badlo)/i.test(raw)){addMessage(raw,"user");setup();return}
+  return prevV(m)};
+const ch=document.querySelector(".chips");
+if(ch){const b=document.createElement("button");b.className="chip";b.textContent="JARVIS VOICE";b.onclick=setup;ch.appendChild(b)}
 })();
 </script>
 </body>

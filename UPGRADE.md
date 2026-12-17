@@ -41,3 +41,21 @@
 - Commands: "mujhe pehchano" / "face check", "face recognition off/on", "face delete karo".
 - Library: @vladmandic/face-api 1.7.13 (jsDelivr se pehli baar ~7 MB models download hote hain, phir cache).
 - **Zaroori**: ye chehra pehchaan Jarvis ko Boss se baat karne ke liye hai, security lock nahi. Photo dikhakar dhoka diya ja sakta hai. Asli lock phone ka apna Face Lock hi hai (Settings me ON rakhein).
+
+## Free awaaz (bina ElevenLabs)
+- Chips: VOICE (awaaz badlo), SPEED (raftaar), **DEEP** (awaaz ki gehraai/pitch: .7 se 1.1). Default pitch ab .85 (thoda gehri, shant Jarvis jaisi).
+- Behtar awaaz ke liye phone me: Settings > Text-to-speech > Google Speech Services > Install voice data, English (UK) male aur Hindi voices download karo.
+
+## Jarvis British awaaz (free, offline, hamesha)
+Sherpa-onnx ka "TTS Engine" app phone ke system awaaz engine ki tarah lagta hai. Ek baar default banao to **sab jagah** wahi awaaz: app ke jawab, hologram parts, wake-word jawab aur call mode ki greeting.
+1. Browser me kholo: https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html
+2. arm64-v8a + `en` + `tts-engine` + `vits-piper-en_GB-...` (alan ya koi British male) APK download karke install karo (~80 MB).
+3. App me bolo "jarvis voice setup" (ya JARVIS VOICE chip). TTS settings khulengi: Preferred engine = Sherpa.
+4. Awaaz ki raftaar VOICE/SPEED chips se; Hindi ke liye phone ki Google awaaz alag rehti hai (engine English-only hai).
+- Call mode: "call utha lo" bolne par Jarvis call uthata hai, speaker on karta hai, isi awaaz me greeting bolta hai. Android normal call ke andar audio bhejne nahi deta, isliye ye speaker ke raaste kaam karta hai (phone ke hisaab se kam-zyada saaf).
+
+## Hindi + English dono awaaz (JTts)
+- Naya `JTts.kt`: English -> Sherpa/Piper British engine (agar install hai), Hindi -> Google engine. Devanagari text apne aap Hindi awaaz se bolta hai.
+- Phone ka default engine badalna **zaroori nahi**: app khud sahi engine chunta hai. Engine na mile ya fail ho to default engine par chalta hai, chup nahi rehta.
+- App ke jawab (WebView), wake-word jawab, Jarvis call ring aur call mode, teeno ab isi do-engine layer se bolte hain.
+- Setup: "jarvis voice setup" bolo, status dikhega (English READY / Hindi READY).
