@@ -22,6 +22,9 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
     private var lang: Locale = Locale("en", "IN")
     private var listener: UtteranceProgressListener? = null
     private var attrs: AudioAttributes? = null
+    private var enUsed = "default"
+    private var hiUsed = "-"
+    private var fellBack = false
 
     var language: Locale?
         get() = lang
@@ -36,11 +39,13 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
             def = t.defaultEngine ?: ""
             t.shutdown()
         } catch (_: Exception) {}
-        val enPkg = names.firstOrNull { it.contains("sherpa", true) || it.contains("k2fsa", true) }
+        val enPkg = names.firstOrNull { it.contains("sherpa", true) || it.contains("k2fsa", true) || it.contains("kaldi", true) }
         val enEff = enPkg ?: def
         val hiPkg = names.firstOrNull { it == "com.google.android.tts" }
+        enUsed = enPkg ?: "default($def)"
         initEn(ctx, enPkg, onInit)
         if (hiPkg != null && hiPkg != enEff) {
+            hiUsed = hiPkg
             hi = make(ctx, hiPkg) { s ->
                 hiOk = s == TextToSpeech.SUCCESS
                 if (hiOk) hi?.let { prep(it); it.setLanguage(Locale("hi", "IN")); it.setPitch(0.9f) }
@@ -62,6 +67,8 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
                 onInit(TextToSpeech.SUCCESS)
             } else if (pkg != null) {
                 try { en?.shutdown() } catch (_: Exception) {}
+                fellBack = true
+                enUsed = "default(fallback: $pkg failed to start)"
                 initEn(ctx, null, onInit)
             } else {
                 onInit(TextToSpeech.ERROR)
@@ -92,7 +99,7 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
     }
 
     fun speak(text: CharSequence, mode: Int, params: Bundle?, id: String): Int {
-        val hindi = lang.language == "hi" || text.any { it in '\u0900'..'\u097F' }
+        val hindi = text.any { it in '\u0900'..'\u097F' }
         val t = (if (hindi && hi != null && hiOk) hi else en) ?: return TextToSpeech.ERROR
         if (hindi) t.setLanguage(Locale("hi", "IN")) else applyEn(t)
         if (mode == TextToSpeech.QUEUE_FLUSH) { (if (t === en) hi else en)?.stop() }
@@ -112,6 +119,12 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
         hi?.setAudioAttributes(a)
         return TextToSpeech.SUCCESS
     }
+
+    /** Which engines are really in use (shown by "jarvis voice setup"). */
+    fun report(): String =
+        "English: " + enUsed + (if (enOk) " [ready]" else " [not ready]") +
+        " | Hindi: " + (if (hi != null) hiUsed + (if (hiOk) " [ready]" else " [not ready]") else "same engine as English") +
+        (if (fellBack) " | NOTE: Sherpa engine could not start, using default" else "")
 
     fun stop(): Int {
         try { en?.stop() } catch (_: Exception) {}

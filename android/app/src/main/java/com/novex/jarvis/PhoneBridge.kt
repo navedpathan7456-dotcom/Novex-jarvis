@@ -239,6 +239,9 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     @JavascriptInterface
     fun callNotes(): String = if (trusted) CallNotes.text(ctx, 15) else ""
 
+    @JavascriptInterface
+    fun ttsReport(): String = if (trusted) (tts?.report() ?: "voice engine abhi start nahi hua") else ""
+
     /** "default=<package>;engines=<pkg>,<pkg>" - which speech engines are installed and which one is the default. */
     @JavascriptInterface
     fun ttsInfo(): String {
