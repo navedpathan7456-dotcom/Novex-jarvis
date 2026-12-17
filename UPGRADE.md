@@ -59,3 +59,7 @@ Sherpa-onnx ka "TTS Engine" app phone ke system awaaz engine ki tarah lagta hai.
 - Phone ka default engine badalna **zaroori nahi**: app khud sahi engine chunta hai. Engine na mile ya fail ho to default engine par chalta hai, chup nahi rehta.
 - App ke jawab (WebView), wake-word jawab, Jarvis call ring aur call mode, teeno ab isi do-engine layer se bolte hain.
 - Setup: "jarvis voice setup" bolo, status dikhega (English READY / Hindi READY).
+
+## Fix: English bhi Google awaaz me bol raha tha
+- Pehle app ki language Hindi hone par English jumle bhi Google Hindi awaaz se bolte the. Ab awaaz **text ki script** se chunti hai: Devanagari = Hindi (Google), baaki sab = English (Sherpa British).
+- "jarvis voice setup" ab test jumla bolta hai aur "Awaaz report" dikhata hai ki English/Hindi asal me kaun sa engine chal raha hai (ya Sherpa fail hokar default par gaya).

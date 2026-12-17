@@ -2850,12 +2850,12 @@ const info=()=>{try{const r=(window.NovexPhone&&NovexPhone.ttsInfo&&NovexPhone.t
 const say=(t,v)=>{addMessage(t,"bot");if(v){try{window.speak(t)}catch(e){}}};
 function setup(){
   if(!(window.NovexPhone&&NovexPhone.ttsInfo)){say("Boss, ye setup sirf Android app (APK) ke andar chalta hai.");return}
-  const i=info(),sh=i.e.find(x=>/sherpa|k2fsa/i.test(x)),gg=i.e.find(x=>x==="com.google.android.tts");
-  let m="Jarvis awaaz status:\nEnglish (British Jarvis): "+(sh?"READY":"NAHI - engine install karo")+"\nHindi (Google): "+(gg?"READY":"NAHI - Play Store se Google Speech Services install karo");
-  if(!sh)m+="\n\nEnglish ke liye: browser me kholo "+PAGE+" , arm64-v8a + en + tts-engine + vits-piper-en_GB (alan ya British male) APK install karo. Default engine badalna zaroori nahi, app khud sahi engine chunta hai.";
-  if(gg)m+="\n\nHindi awaaz behtar karne ke liye Text-to-speech settings > Google > Install voice data > Hindi (India).";
-  say(m,!!sh&&!!gg);
-  if(gg){try{NovexPhone.openTtsSettings()}catch(e){}}
+  const i=info(),sh=i.e.find(x=>/sherpa|k2fsa|kaldi/i.test(x)),gg=i.e.find(x=>x==="com.google.android.tts");
+  let m="Jarvis awaaz status:\nEnglish (British Jarvis): "+(sh?"READY ("+sh+")":"NAHI - engine install karo")+"\nHindi (Google): "+(gg?"READY":"NAHI - Google Speech Services install karo")+"\nPhone ke saare engines: "+(i.e.join(", ")||"koi nahi");
+  if(!sh)m+="\n\nEnglish ke liye: browser me kholo "+PAGE+" , arm64-v8a + en + tts-engine + kokoro-en-v0_19 (British male) APK install karo.";
+  addMessage(m,"bot");
+  try{NovexPhone.speak("Hello Boss. This is the Jarvis voice check.","en-GB")}catch(e){}
+  setTimeout(()=>{try{addMessage("Awaaz report: "+NovexPhone.ttsReport(),"bot")}catch(e){}},3500);
 }
 const prevV=window.askJarvis;
 window.askJarvis=async m=>{const raw=String(m||"").trim();
