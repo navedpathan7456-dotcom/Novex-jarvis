@@ -16,9 +16,9 @@ object Understand {
         "truecaller", "who_calling",
         "tap_text", "type_text", "scroll_down", "scroll_up", "home", "back", "recents", "notifications", "lock",
         "screenshot", "read_screen", "torch_on", "torch_off", "vol_up", "vol_down", "mute", "unmute",
-        "set_volume", "set_brightness", "jarvis_call", "agent", "press_enter"
+        "set_volume", "set_brightness", "jarvis_call", "agent", "press_enter", "wa_send", "read_notes", "reply", "routine"
     )
-    private val NEEDS_ARG = setOf("call_name", "call", "play_youtube", "open_app", "open_floating", "tap_text", "type_text", "agent", "set_volume", "set_brightness")
+    private val NEEDS_ARG = setOf("call_name", "call", "play_youtube", "open_app", "open_floating", "tap_text", "type_text", "agent", "set_volume", "set_brightness", "wa_send", "reply")
 
     fun post(ctx: Context, path: String, body: JSONObject, readMs: Int = 40000): Pair<Int, String> {
         val token = ctx.getSharedPreferences("novex", Context.MODE_PRIVATE).getString("token", "") ?: ""
@@ -60,6 +60,8 @@ object Understand {
                 "call_last", "recent_calls" -> "any"
                 "tap_text", "type_text" -> j.optString("text")
                 "agent" -> j.optString("goal")
+                "reply" -> j.optString("text")
+                "wa_send" -> j.optString("name").trim().let { n -> val m = j.optString("text").trim(); if (n.isEmpty() || m.isEmpty()) "" else "$n|$m" }
                 "set_volume", "set_brightness" -> j.optInt("percent", -1).let { if (it < 0) "" else it.toString() }
                 "jarvis_call" -> j.optInt("minutes", 0).toString() + "|" + j.optString("text")
                 else -> ""

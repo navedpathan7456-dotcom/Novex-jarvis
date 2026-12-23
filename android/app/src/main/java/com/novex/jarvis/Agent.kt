@@ -15,6 +15,19 @@ object Agent {
     @Volatile var running = false
         private set
     @Volatile private var cancel = false
+    private class Pending(val goal: String, val act: String, val arg: String, val label: String, val pkg: String, val at: Long)
+    @Volatile private var pending: Pending? = null
+    private val MONEY = Regex("pay|send money|transfer|buy|purchase|order|checkout|भुगतान|पैसे|खरीद", RegexOption.IGNORE_CASE)
+    fun waiting() = pending?.let { System.currentTimeMillis() - it.at < 120_000 } == true
+
+    fun no(): String { pending = null; return "OK: Theek hai Boss, nahi karunga." }
+
+    fun yes(ctx: Context, pb: PhoneBridge, say: (String) -> Unit): String {
+        val p = pending?.takeIf { waiting() } ?: return "ERROR: Boss, permission ke liye kuch pending nahi hai."
+        pending = null
+        return start(ctx, pb, p.goal, say, p)
+    }
+
     private const val MAX_STEPS = 25
     private const val MAX_MS = 180_000L
     private val RISKY = Regex(
@@ -38,14 +51,15 @@ object Agent {
     }
 
     @Synchronized
-    fun start(ctx: Context, pb: PhoneBridge, goal: String, say: (String) -> Unit): String {
+    fun start(ctx: Context, pb: PhoneBridge, goal: String, say: (String) -> Unit, ok: Any? = null): String {
         if (JarvisAccessibilityService.inst == null) return "ERROR: Turn on the NOVEX Jarvis accessibility service first (tap ENABLE CONTROL)."
         if (goal.isBlank()) return "ERROR: Boss, kaam batayiye."
         if (running) return "OK: Main pehle se ek kaam kar raha hu, Boss. Rokne ke liye boliye: kaam roko."
         running = true
         cancel = false
+        pending = null
         Thread {
-            try { say(loop(ctx, pb, goal)) }
+            try { say(loop(ctx, pb, goal, ok as? Pending)) }
             catch (e: Exception) { say("Boss, ye dekhiye, task me error aaya: " + (e.message ?: e.javaClass.simpleName)) }
             finally { running = false }
         }.start()
@@ -105,7 +119,7 @@ object Agent {
         return null
     }
 
-    private fun loop(ctx: Context, pb: PhoneBridge, goal: String): String {
+    private fun loop(ctx: Context, pb: PhoneBridge, goal: String, ok: Pending?): String {
         val hist = ArrayList<String>()
         val seen = HashMap<String, Int>()
         var stuckOnce = false
@@ -113,6 +127,21 @@ object Agent {
 
         // do not let the agent poke at Jarvis' own screen
         if (JarvisAccessibilityService.inst?.currentPackage() == ctx.packageName) { pb.exec("home", ""); settle(2000) }
+
+        if (ok != null) {
+            // go back to the app where Jarvis asked, and tap only if the same button is still there
+            if (JarvisAccessibilityService.inst?.currentPackage() != ok.pkg) {
+                ctx.packageManager.getLaunchIntentForPackage(ok.pkg)?.let {
+                    (JarvisAccessibilityService.inst ?: ctx).startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    settle()
+                }
+            }
+            val acc = JarvisAccessibilityService.inst
+            if (ok.act.isNotEmpty() && acc != null && acc.currentPackage() == ok.pkg && risky(acc, ok.act, ok.arg) == ok.label) {
+                hist.add("Boss approved: ${ok.act} ${ok.arg} -> " + pb.exec(ok.act, ok.arg).take(60))
+                settle()
+            } else hist.add("Boss said yes, continue")
+        }
 
         for (step in 1..MAX_STEPS) {
             if (cancel) return "Boss, kaam rok diya."
@@ -132,7 +161,10 @@ object Agent {
 
             when (act) {
                 "done" -> return msg.ifBlank { "Boss, kaam ho gaya." }
-                "confirm" -> return "Boss, aage ka step aap khud kijiye: $msg"
+                "confirm" -> {
+                    pending = Pending(goal, "", "", "", acc.currentPackage(), System.currentTimeMillis())
+                    return "Boss, $msg. Aage badhu? Haan ya nahi boliye."
+                }
                 "stuck" -> {
                     if (stuckOnce) return "Boss, ye dekhiye, main yahan atak gaya: $msg"
                     stuckOnce = true
@@ -142,7 +174,12 @@ object Agent {
                 "wait" -> { hist.add("wait"); Thread.sleep(1500); continue }
             }
             if (act !in ALLOWED) { hist.add("$act $arg -> ERROR: action not available"); continue }
-            risky(acc, act, arg)?.let { return "Boss, '$it' main khud nahi dabaunga. Theek lage to aap daba dijiye." }
+            val danger = risky(acc, act, arg)
+            if (danger != null) {
+                if (MONEY.containsMatchIn(danger)) return "Boss, '$danger' paise wala button hai, ye aap khud dabaiye."
+                pending = Pending(goal, act, arg, danger, acc.currentPackage(), System.currentTimeMillis())
+                return "Boss, '$danger' dabau? Haan ya nahi boliye."
+            }
 
             // same step on the same screen again means it is not working
             val key = "$act|$arg|${screen.hashCode()}"

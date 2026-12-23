@@ -585,6 +585,34 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             }
             "agent" -> return Agent.start(ctx, this, arg) { agentSay(it) }
             "agent_stop" -> return Agent.stop()
+            "agent_yes" -> return Agent.yes(ctx, this) { agentSay(it) }
+            "agent_no" -> return Agent.no()
+            "read_notes" -> { if (!Notes.connected) launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return Notes.read() }
+            "reply" -> return Notes.reply(ctx, arg)
+            "routine" -> {
+                val time = SimpleDateFormat("h:mm a, EEEE d MMMM", Locale.getDefault()).format(Date())
+                val missed = recentCalls(3, true)?.filter { System.currentTimeMillis() - it.date < 86_400_000 }
+                    ?.joinToString(", ") { recLabel(it) }.orEmpty()
+                return "OK: Good morning Boss. $time. " + exec("battery", "").removePrefix("OK: ") + ". " +
+                    (if (missed.isEmpty()) "" else "Missed calls: $missed. ") +
+                    (if (Notes.connected) Notes.read().removePrefix("OK: ") else "")
+            }
+            "wa_send" -> {
+                val name = arg.substringBefore("|").trim()
+                val msg = arg.substringAfter("|").trim()
+                val c = findContact(name) ?: return noContact(name)
+                var num = c.second.filter { it.isDigit() }.trimStart('0')
+                if (num.length == 10) num = "91$num"
+                launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$num?text=" + Uri.encode(msg))).setPackage("com.whatsapp"))
+                // send by itself only when the contact name clearly matches what was said
+                val sure = " ${norm(c.first)} ".contains(" ${norm(Router.cleanName(name))} ")
+                val s = acc
+                if (sure && s != null) {
+                    Thread.sleep(2500)
+                    if (s.currentPackage() == "com.whatsapp" && s.tapText("Send")) return "OK: ${c.first} ko WhatsApp bhej diya."
+                }
+                return "OK: ${c.first} ka message taiyar hai, Send daba dijiye."
+            }
             "press_enter" -> { val s = acc ?: return needAcc(); return if (s.pressEnter()) "OK: Enter pressed" else "ERROR: No search box found" }
             "jarvis_call" -> {
                 val p = arg.split("|", limit = 2)

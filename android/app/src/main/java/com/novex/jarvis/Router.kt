@@ -73,6 +73,17 @@ object Router {
         var c = c0.trim().trimEnd('.', '!', '?', ',', '।')
         c = c.replace(ic("^(?:hey |ok )?(?:jarvis|please|zara)[ ,]+"), "")
         c = c.replace(ic("(?:[ ,]+(?:please|boss|jarvis|na|zara))+$"), "")
+        if (Agent.waiting()) {
+            if (ic("^(?:haa?n|yes|ha|kar do|haa?n kar do|ok kar do)(?: ji)?$").containsMatchIn(c)) return "agent_yes" to ""
+            if (ic("^(?:nahi|nahin|no|mat karo|rehne do)$").containsMatchIn(c)) return "agent_no" to ""
+        }
+        (ic("^whats ?app (?:pe|par|me|mein) (.+?) ko (?:(?:message|msg) (?:bhejo|bhej do|karo|kar do) (?:ki )?)(.+)$").find(c)
+            ?: ic("^whats ?app (?:pe|par|me|mein) (.+?) ko (.+?) (?:bhejo|bhej do|likho|send karo)$").find(c)
+            ?: ic("^(?:send|message) (.+?) on whats ?app (?:saying|that) (.+)$").find(c))
+            ?.let { return "wa_send" to (it.groupValues[1] + "|" + it.groupValues[2]) }
+        if (ic("^(?:good morning|suprabhat|morning routine)$").containsMatchIn(c)) return "routine" to ""
+        if (ic("^(?:(?:naya|new) (?:message|msg) (?:kya )?(?:aaya|aya)(?: hai)?|(?:read|padho) (?:my )?(?:messages|notifications)|(?:messages?|notifications?) (?:padho|sunao))$").containsMatchIn(c)) return "read_notes" to ""
+        ic("^(?:reply (?:karo|do|kar do)(?: ki)?|reply) (.+)$").find(c)?.let { return "reply" to it.groupValues[1] }
         if (ic("^(?:(?:stop|cancel) (?:the )?(?:agent|task|kaam)|(?:kaam|task|agent) (?:rok\\w*|ruko|band karo|cancel karo|stop karo))$").containsMatchIn(c))
             return "agent_stop" to ""
         if (Agent.running && ic("^(?:stop|ruko|ruk jao|bas|cancel)$").containsMatchIn(c)) return "agent_stop" to ""
@@ -92,6 +103,10 @@ object Router {
     fun route(c0: String): Pair<String, String>? {
         val c = c0.trim().trimEnd('.', '!', '?', ',')
         task(c)?.let { return it }
+        ic("^(?:navigate to|directions? to|take me to) (.+)$|^(.+?) (?:ka rasta|ka route)(?: dikhao| batao)?$").find(c)?.let {
+            val place = it.groupValues[1].ifEmpty { it.groupValues[2] }
+            return "open_url" to ("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place))
+        }
 
         // ---- video / music controls ----
         val low = c.lowercase()
