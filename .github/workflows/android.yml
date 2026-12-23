@@ -25,6 +25,11 @@ jobs:
           rm -rf android/app/src/main/assets/model-en
           mv vosk-model-small-en-us-0.15 android/app/src/main/assets/model-en
           test -f android/app/src/main/assets/model-en/am/final.mdl
+      - name: Use fixed signing key
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; fi
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
         working-directory: android
