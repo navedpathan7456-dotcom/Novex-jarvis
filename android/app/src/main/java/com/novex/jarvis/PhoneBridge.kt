@@ -49,7 +49,22 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     private val acc get() = JarvisAccessibilityService.inst
 
     private fun js(code: String) { main.post { web?.evaluateJavascript(code, null) } }
-    private fun launch(i: Intent) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i) }
+    private fun launch(i: Intent) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); (acc ?: ctx).startActivity(i) }
+    private val worker = java.util.concurrent.Executors.newCachedThreadPool()
+
+    /** Same as route(), but never freezes the page: the answer comes back through window.onRouteResult(id, result). */
+    @JavascriptInterface
+    fun routeAsync(id: String, text: String) {
+        if (!trusted) return
+        worker.execute {
+            val out = try { route(text) } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
+            js("window.onRouteResult&&window.onRouteResult(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")")
+        }
+    }
+
+    /** true for commands that need several steps on screen (or stop such a task). */
+    @JavascriptInterface
+    fun isTask(text: String): Boolean = trusted && Router.task(text) != null
     private fun needAcc() = "ERROR: Turn on the NOVEX Jarvis accessibility service first (tap ENABLE CONTROL)."
 
     /** Reports an agent / background result to Boss: on screen when the app is open, and out loud. */
@@ -360,14 +375,19 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
     private fun findApp(q0: String, exactOnly: Boolean = false): ResolveInfo? {
         val pm = ctx.packageManager
         val alias = mapOf("insta" to "instagram", "yt" to "youtube", "fb" to "facebook", "whats app" to "whatsapp", "gpay" to "google pay", "chrome browser" to "chrome")
-        var q = q0.trim().lowercase()
-        q = alias[q] ?: q
+        val hindi = mapOf("व्हाट्सएप" to "whatsapp", "वॉट्सऐप" to "whatsapp", "यूट्यूब" to "youtube", "कैमरा" to "camera",
+            "सेटिंग" to "settings", "सेटिंग्स" to "settings", "इंस्टाग्राम" to "instagram", "फेसबुक" to "facebook", "क्रोम" to "chrome")
+        var q = q0.trim().lowercase().replace(Regex("\\s+(app|application)$"), "")
+        q = alias[q] ?: hindi[q] ?: q
         if (q.isEmpty()) return null
         val ri = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         fun lab(r: ResolveInfo) = r.loadLabel(pm).toString().lowercase()
         fun sq(x: String) = x.replace(" ", "")
         return ri.firstOrNull { lab(it) == q } ?: ri.firstOrNull { sq(lab(it)) == sq(q) }
-            ?: if (exactOnly) null else (ri.firstOrNull { lab(it).contains(q) } ?: ri.firstOrNull { sq(lab(it)).contains(sq(q)) })
+            ?: if (exactOnly) null else (ri.firstOrNull { lab(it).contains(q) } ?: ri.firstOrNull { sq(lab(it)).contains(sq(q)) }
+                // speech recognition often gets one or two letters wrong
+                ?: if (q.length < 5) null else ri.map { it to lev(sq(lab(it)), sq(q)) }
+                    .filter { it.second <= (if (q.length >= 8) 2 else 1) }.minByOrNull { it.second }?.first)
     }
 
     private fun noContact(name: String): String =
@@ -448,7 +468,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
                     ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(opts, 5)
                     freeform = true
                 } catch (_: Throwable) {}
-                ctx.startActivity(li, opts.toBundle())
+                (acc ?: ctx).startActivity(li, opts.toBundle())
                 val nm = best.loadLabel(pm)
                 return if (freeform) "OK: Opening $nm in a floating window. If it opens full screen, your phone has freeform windows turned off in Developer options."
                 else "OK: Opened $nm. This phone does not allow a true floating window for apps, so it may be full screen or split screen."
@@ -564,6 +584,8 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
                 return if (out.startsWith("OK: Message sent")) "OK: Message sent to " + label else out
             }
             "agent" -> return Agent.start(ctx, this, arg) { agentSay(it) }
+            "agent_stop" -> return Agent.stop()
+            "press_enter" -> { val s = acc ?: return needAcc(); return if (s.pressEnter()) "OK: Enter pressed" else "ERROR: No search box found" }
             "jarvis_call" -> {
                 val p = arg.split("|", limit = 2)
                 val min = p[0].trim().toIntOrNull() ?: 0
@@ -634,7 +656,7 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             "lock" -> return global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN, "Screen locked")
             "screenshot" -> return global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "Screenshot taken")
             "tap_text" -> { val s = acc ?: return needAcc(); return if (s.tapText(arg)) "OK: Tapped $arg" else "ERROR: I could not find '$arg' on the screen" }
-            "type_text" -> { val s = acc ?: return needAcc(); return if (s.typeText(arg)) "OK: Typed it" else "ERROR: No text box is selected" }
+            "type_text" -> { val s = acc ?: return needAcc(); return if (s.typeText(arg)) "OK: Typed it" else "ERROR: No text box found on screen" }
             "scroll_down" -> { val s = acc ?: return needAcc(); return if (s.scroll(true)) "OK: Scrolled down" else "ERROR: Nothing to scroll" }
             "scroll_up" -> { val s = acc ?: return needAcc(); return if (s.scroll(false)) "OK: Scrolled up" else "ERROR: Nothing to scroll" }
             "read_screen" -> { val s = acc ?: return needAcc(); val t = s.screenText(); return if (t.isBlank()) "ERROR: Nothing readable on screen" else "OK: On screen: $t" }

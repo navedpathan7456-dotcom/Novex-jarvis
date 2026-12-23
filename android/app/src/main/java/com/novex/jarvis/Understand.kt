@@ -16,7 +16,7 @@ object Understand {
         "truecaller", "who_calling",
         "tap_text", "type_text", "scroll_down", "scroll_up", "home", "back", "recents", "notifications", "lock",
         "screenshot", "read_screen", "torch_on", "torch_off", "vol_up", "vol_down", "mute", "unmute",
-        "set_volume", "set_brightness", "jarvis_call", "agent"
+        "set_volume", "set_brightness", "jarvis_call", "agent", "press_enter"
     )
     private val NEEDS_ARG = setOf("call_name", "call", "play_youtube", "open_app", "open_floating", "tap_text", "type_text", "agent", "set_volume", "set_brightness")
 
@@ -38,7 +38,7 @@ object Understand {
     /** Returns (action, argument) or null when the sentence is just conversation / not understood. */
     fun parse(ctx: Context, text: String): Pair<String, String>? {
         val t = text.trim()
-        if (t.isEmpty() || t.length > 120) return null
+        if (t.isEmpty() || t.length > 600) return null
         if (Regex("""^(what|why|how|explain|define|tell me|write|translate)\b""", RegexOption.IGNORE_CASE).containsMatchIn(t)) return null
         return try {
             val (code, resp) = post(ctx, "intent", JSONObject().put("text", t), 20000)

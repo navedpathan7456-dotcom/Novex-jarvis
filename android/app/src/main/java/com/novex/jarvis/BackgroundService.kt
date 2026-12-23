@@ -70,6 +70,8 @@ class BackgroundService : Service() {
     private var sr: SpeechRecognizer? = null
     private var tts: JTts? = null
     private var speaking = false
+    private var srGen = 0
+    private var sayGen = 0
     private var running = false
     private var armedUntil = 0L
     private var dot: View? = null
@@ -472,7 +474,14 @@ class BackgroundService : Service() {
         try { nm.notify((System.currentTimeMillis() % 100000).toInt() + 100, n) } catch (_: Exception) {}
     }
 
-    fun pause() { main.post { main.removeCallbacksAndMessages(null); stopWake(); try { sr?.cancel() } catch (_: Exception) {} } }
+    fun pause() { main.post {
+        main.removeCallbacksAndMessages(null)
+        speaking = false
+        srGen++
+        stopWake()
+        try { sr?.cancel() } catch (_: Exception) {}
+        main.postDelayed(watchdog, 60000)
+    } }
     fun resumeFromActivity() { main.post { listenSoon(600) } }
 
     private fun listenSoon(ms: Long) { main.postDelayed({ startListening() }, ms) }
@@ -485,13 +494,16 @@ class BackgroundService : Service() {
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("Speech recognition is not available on this phone."); return }
         try { sr?.destroy() } catch (_: Exception) {}
+        val gen = ++srGen
         sr = SpeechRecognizer.createSpeechRecognizer(this)
         sr?.setRecognitionListener(object : RecognitionListener {
             override fun onResults(b: Bundle?) {
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                srGen++
+                val t = Hear.best(b)
                 if (t.isBlank()) listenSoon(200) else if (commandOnly) handleCommand(t) else handle(t)
             }
             override fun onError(e: Int) {
+                srGen++
                 when (e) {
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> stopSelf()
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> listenSoon(1500)
@@ -507,6 +519,8 @@ class BackgroundService : Service() {
             override fun onEvent(t: Int, b: Bundle?) {}
         })
         sr?.startListening(Hear.intent(LANG))
+        // some phones never call back; restart the mic instead of staying stuck
+        main.postDelayed({ if (gen == srGen && running) { try { sr?.cancel() } catch (_: Exception) {}; listenSoon(300) } }, 20000)
     }
 
     private fun handle(raw: String) {
@@ -544,8 +558,10 @@ class BackgroundService : Service() {
         Thread {
             val act = r ?: Understand.parse(this, cmd)
             if (act == null) { main.post { askAi(cmd) }; return@Thread }
-            var out = if (act.first == "play_youtube") playYoutube(act.second) else pb.exec(act.first, act.second)
-            if (out.startsWith("PLAY:")) out = playYoutube(out.removePrefix("PLAY:"))
+            val out = try {
+                val first = if (act.first == "play_youtube") playYoutube(act.second) else pb.exec(act.first, act.second)
+                if (first.startsWith("PLAY:")) playYoutube(first.removePrefix("PLAY:")) else first
+            } catch (e: Exception) { "ERROR: " + (e.message ?: e.javaClass.simpleName) }
             main.post { say(out.removePrefix("OK: ").removePrefix("ERROR: ").take(300)) }
         }.start()
     }
@@ -599,6 +615,9 @@ class BackgroundService : Service() {
         val t = tts
         if (t == null) { speaking = false; listenSoon(300); return }
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.currentTimeMillis())
+        // if the voice engine never reports "done", start listening again anyway
+        val g = ++sayGen
+        main.postDelayed({ if (g == sayGen && speaking) { speaking = false; listenSoon(100) } }, 5000L + text.length * 100L)
     }
 
     private fun muteBeeps(on: Boolean) {

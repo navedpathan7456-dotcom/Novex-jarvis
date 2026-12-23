@@ -63,8 +63,35 @@ object Router {
         return s.trim()
     }
 
+    private val APPS = "whats ?app|instagram|insta|telegram|facebook|snapchat|gmail|amazon|flipkart|chrome|google maps|maps|settings|spotify|play ?store|twitter|linkedin|youtube|camera|contacts|calculator|clock|gallery"
+    private val VERBS = "bhej\\w*|send|message|msg|likh\\w*|search|dhund\\w*|dhoond\\w*|order|post|reply|follow|like|install|download|on kar\\w*|off kar\\w*|band kar\\w*|chalu kar\\w*|photo (?:lo|le|khicho|khincho)"
+
+    private fun ic(p: String) = Regex(p, RegexOption.IGNORE_CASE)
+
+    /** Commands that need the on-screen agent. Returns ("agent", goal), ("agent_stop", "") or null. */
+    fun task(c0: String): Pair<String, String>? {
+        var c = c0.trim().trimEnd('.', '!', '?', ',', '।')
+        c = c.replace(ic("^(?:hey |ok )?(?:jarvis|please|zara)[ ,]+"), "")
+        c = c.replace(ic("(?:[ ,]+(?:please|boss|jarvis|na|zara))+$"), "")
+        if (ic("^(?:(?:stop|cancel) (?:the )?(?:agent|task|kaam)|(?:kaam|task|agent) (?:rok\\w*|ruko|band karo|cancel karo|stop karo))$").containsMatchIn(c))
+            return "agent_stop" to ""
+        if (Agent.running && ic("^(?:stop|ruko|ruk jao|bas|cancel)$").containsMatchIn(c)) return "agent_stop" to ""
+        ic("^(?:agent|task)\\s*[: ]\\s*(.{3,})$").find(c)?.let { return "agent" to it.groupValues[1] }
+        // questions, floating windows and direct phone numbers are handled elsewhere
+        if (ic("^(?:how|what|why|when|who|explain|tell me|write|translate|kaise|kya|kyu\\w*)\\b").containsMatchIn(c)) return null
+        if (ic("\\b(?:floating|float|pop ?up)\\b|\\d{7,}").containsMatchIn(c)) return null
+        // chat / writing / memory requests that merely mention an app stay with the normal assistant
+        if (ic("^(?:remember|remind|note|save|add note|set)\\b|\\b(?:caption|prompt|idea\\w*|script|suggest\\w*|batao|bataiye|kaise|banao|bana do|yaad|reminder|timer|note karo)\\b").containsMatchIn(c)) return null
+        val multi = ic("^(?:open|launch|go to)\\s+.+?(?:\\s+(?:and|then|aur|phir|fir)|\\s*,)\\s+\\S.+$").containsMatchIn(c) ||
+            ic("^.+?\\s+(?:kholo|khol ?k[ae]r?|open k(?:ar|arke|aro))\\s*(?:,|aur|phir|fir|usme|uske baad)?\\s+\\S.{2,}$").containsMatchIn(c) ||
+            (ic("\\b(?:$APPS)\\b").containsMatchIn(c) && ic("\\b(?:$VERBS)\\b").containsMatchIn(c)) ||
+            ic("\\b(?:and then|aur phir|uske baad)\\b.*\\b(?:$VERBS|tap|click|open|kholo)\\b").containsMatchIn(c)
+        return if (multi) "agent" to c else null
+    }
+
     fun route(c0: String): Pair<String, String>? {
         val c = c0.trim().trimEnd('.', '!', '?', ',')
+        task(c)?.let { return it }
 
         // ---- video / music controls ----
         val low = c.lowercase()
