@@ -25,7 +25,7 @@ object Agent {
     fun yes(ctx: Context, pb: PhoneBridge, say: (String) -> Unit): String {
         val p = pending?.takeIf { waiting() } ?: return "ERROR: Boss, permission ke liye kuch pending nahi hai."
         pending = null
-        return start(ctx, pb, p.goal, say, p)
+        return start(ctx, pb, p.goal, p, say)
     }
 
     private const val MAX_STEPS = 25
@@ -51,7 +51,7 @@ object Agent {
     }
 
     @Synchronized
-    fun start(ctx: Context, pb: PhoneBridge, goal: String, say: (String) -> Unit, ok: Any? = null): String {
+    fun start(ctx: Context, pb: PhoneBridge, goal: String, ok: Any? = null, say: (String) -> Unit): String {
         if (JarvisAccessibilityService.inst == null) return "ERROR: Turn on the NOVEX Jarvis accessibility service first (tap ENABLE CONTROL)."
         if (goal.isBlank()) return "ERROR: Boss, kaam batayiye."
         if (running) return "OK: Main pehle se ek kaam kar raha hu, Boss. Rokne ke liye boliye: kaam roko."
