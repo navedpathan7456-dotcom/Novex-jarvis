@@ -1858,11 +1858,20 @@ const NP=window.NovexPhone;if(!NP||!NP.available||!NP.available())return;
 const prev=window.askJarvis;
 const say=t=>{addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY")};
 const SKIP_OPEN=/^(?:open|launch|kholo|khol)\s+(hologram|camera|notes?|memory|settings|apps?|home|briefing)$/i;
+/* phone commands run off the UI thread (new APK); old APK falls back to the blocking call */
+const waits={};let seq=0;
+window.onRouteResult=(id,out)=>{const f=waits[id];if(f){delete waits[id];f(out)}};
+const nativeRoute=raw=>{
+  if(!NP.routeAsync)return Promise.resolve().then(()=>String(NP.route(raw)||""));
+  return new Promise(res=>{const id="r"+(++seq);waits[id]=res;NP.routeAsync(id,raw);setTimeout(()=>window.onRouteResult(id,""),60000)});
+};
+window.nxNativeRoute=nativeRoute;
 window.askJarvis=async m=>{
   const raw=String(m).trim();
   if(!SKIP_OPEN.test(raw)){
     let out="";
-    try{out=String(NP.route(raw)||"")}catch{out=""}
+    setStatus("PROCESSING COMMAND");
+    try{out=String(await nativeRoute(raw)||"")}catch{out=""}
     if(out&&!(/^ERROR: not found/i.test(out)&&/^(?:open|launch|kholo|khol)\s/i.test(raw))){say(out.replace(/^(OK|ERROR): ?/,""));return}
   }
   return prev(m);
@@ -2863,6 +2872,20 @@ window.askJarvis=async m=>{const raw=String(m||"").trim();
   return prevV(m)};
 const ch=document.querySelector(".chips");
 if(ch){const b=document.createElement("button");b.className="chip";b.textContent="JARVIS VOICE";b.onclick=setup;ch.appendChild(b)}
+})();
+</script>
+<script>
+/* Multi-step phone tasks go straight to the agent, before any other handler can grab them */
+(()=>{
+const prev=window.askJarvis;
+window.askJarvis=async m=>{
+  const raw=String(m||"").trim(),n=window.NovexPhone;
+  if(n&&n.isTask&&n.available&&n.available()&&n.isTask(raw)){
+    const out=String(await window.nxNativeRoute(raw)||"");
+    if(out){const t=out.replace(/^(OK|ERROR): ?/,"");addMessage(t,"bot");lastAIText=t;speak(t);setStatus("SYSTEM READY");return}
+  }
+  return prev(m);
+};
 })();
 </script>
 </body>

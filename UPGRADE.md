@@ -63,3 +63,11 @@ Sherpa-onnx ka "TTS Engine" app phone ke system awaaz engine ki tarah lagta hai.
 ## Fix: English bhi Google awaaz me bol raha tha
 - Pehle app ki language Hindi hone par English jumle bhi Google Hindi awaaz se bolte the. Ab awaaz **text ki script** se chunti hai: Devanagari = Hindi (Google), baaki sab = English (Sherpa British).
 - "jarvis voice setup" ab test jumla bolta hai aur "Awaaz report" dikhata hai ki English/Hindi asal me kaun sa engine chal raha hai (ya Sherpa fail hokar default par gaya).
+
+## v3: Agent aur phone control upgrade
+- Agent ab screen ko list ki tarah dekhta hai (button / textbox / switch + jagah), 25 step tak (max 3 minute), fail hone par retry aur doosra tareeka.
+- Tap: text, icon description ya view id se; zaroorat par seedha finger tap. Type: box khud dhoondhta hai. Naya `press_enter`.
+- Lambe / multi-step command seedha Agent ko jaate hain ("whatsapp pe Rahul ko hi bhejo"). Zabardasti chalane ke liye: "agent: ...". Rokne ke liye: "kaam roko".
+- Command processing ab UI ko freeze nahi karta. Background mic atke to khud restart hota hai.
+- Agent sirf screen chalata hai (call/SMS/settings actions nahi); pay/delete wale button khud nahi dabata; password box me type nahi karta.
+- Update: index.html aur android/ dono GitHub par push karein, naya APK install karein, Accessibility dobara OFF/ON karein.
