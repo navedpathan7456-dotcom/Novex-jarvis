@@ -173,6 +173,12 @@ class MainActivity : Activity() {
         if (BackgroundService.inst == null) {
             try { startForegroundService(Intent(this, BackgroundService::class.java)) } catch (_: Exception) {}
         }
+        // ask once to run without battery restrictions, so the phone does not kill Jarvis (and its accessibility service)
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (!pm.isIgnoringBatteryOptimizations(packageName) && !sp.getBoolean("batt_asked", false)) {
+            sp.edit().putBoolean("batt_asked", true).apply()
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
         if (!Settings.canDrawOverlays(this) && !sp.getBoolean("ov_asked", false)) {
             sp.edit().putBoolean("ov_asked", true).apply()
             try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) } catch (_: Exception) {}

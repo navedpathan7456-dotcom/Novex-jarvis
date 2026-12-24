@@ -66,10 +66,26 @@ class CallNotes : BroadcastReceiver() {
             }
         }
 
+        fun addMessage(c: Context, who: String, note: String) {
+            val sp = c.getSharedPreferences("novex", Context.MODE_PRIVATE)
+            val old = try { JSONArray(sp.getString("call_msgs", "[]")) } catch (_: Exception) { JSONArray() }
+            val time = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
+            val out = JSONArray().put("$who ($time): $note")
+            for (k in 0 until minOf(old.length(), 29)) out.put(old.get(k))
+            sp.edit().putString("call_msgs", out.toString()).apply()
+        }
+
+        private fun messages(c: Context): String {
+            val a = try { JSONArray(c.getSharedPreferences("novex", Context.MODE_PRIVATE).getString("call_msgs", "[]")) } catch (_: Exception) { JSONArray() }
+            if (a.length() == 0) return ""
+            return "Jarvis ko mile messages:\n" + (0 until minOf(a.length(), 5)).joinToString("\n") { a.getString(it) } + "\n\n"
+        }
+
         fun text(c: Context, limit: Int): String {
             record(c)
+            val msgs = messages(c)
             val arr = try { JSONArray(c.getSharedPreferences("novex", Context.MODE_PRIVATE).getString(KEY, "[]")) } catch (_: Exception) { JSONArray() }
-            if (arr.length() == 0) return "Boss, abhi tak koi call note nahi hui."
+            if (arr.length() == 0) return msgs.ifEmpty { "Boss, abhi tak koi call note nahi hui." }.trim()
             val f = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault())
             val sb = StringBuilder()
             for (k in 0 until minOf(limit, arr.length())) {
@@ -80,7 +96,7 @@ class CallNotes : BroadcastReceiver() {
                 sb.append(k + 1).append(". ").append(who).append(" - ").append(o.optString("t")).append(", ")
                     .append(f.format(Date(o.optLong("d")))).append(", ").append(dur).append("\n")
             }
-            return sb.toString().trim()
+            return (msgs + sb.toString()).trim()
         }
     }
 }

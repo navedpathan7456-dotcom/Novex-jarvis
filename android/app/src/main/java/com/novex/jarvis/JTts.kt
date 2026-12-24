@@ -15,6 +15,11 @@ import java.util.Locale
  * Exposes the same small API the app already used on TextToSpeech, so call sites barely change.
  */
 class JTts(ctx: Context, onInit: (Int) -> Unit) {
+    companion object {
+        /** Mood of the next sentence: changes speed and pitch of the phone voice. */
+        @Volatile var mood = "calm"
+    }
+
     private var en: TextToSpeech? = null
     private var hi: TextToSpeech? = null
     private var enOk = false
@@ -102,6 +107,17 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
         val hindi = text.any { it in '\u0900'..'\u097F' }
         val t = (if (hindi && hi != null && hiOk) hi else en) ?: return TextToSpeech.ERROR
         if (hindi) t.setLanguage(Locale("hi", "IN")) else applyEn(t)
+        val (rate, pitch) = when (mood) {
+            "happy" -> 1.05f to 1.12f
+            "excited" -> 1.15f to 1.2f
+            "playful" -> 1.08f to 1.15f
+            "proud" -> 0.98f to 1.0f
+            "sad" -> 0.85f to 0.85f
+            "concerned" -> 0.9f to 0.9f
+            else -> 1.0f to 1.0f
+        }
+        t.setSpeechRate(rate)
+        t.setPitch(if (t === hi) 0.9f * pitch else pitch)
         if (mode == TextToSpeech.QUEUE_FLUSH) { (if (t === en) hi else en)?.stop() }
         return t.speak(text, mode, params, id)
     }

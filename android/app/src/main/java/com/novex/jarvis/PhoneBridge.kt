@@ -164,6 +164,32 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
         }
     }
 
+    @JavascriptInterface fun setMood(m: String) { if (trusted) JTts.mood = m }
+
+    /** Saves a generated image (data URL) into the phone's Pictures/Jarvis folder. */
+    @JavascriptInterface
+    fun saveImage(dataUrl: String, name: String): String {
+        if (!trusted) return "ERROR: untrusted page"
+        return try {
+            val bytes = android.util.Base64.decode(dataUrl.substringAfter("base64,"), android.util.Base64.DEFAULT)
+            val safe = name.replace(Regex("[^\\w.-]"), "_")
+            if (Build.VERSION.SDK_INT >= 29) {
+                val v = android.content.ContentValues()
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe)
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Jarvis")
+                val uri = ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+                    ?: return "ERROR: Image save nahi ho payi"
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return "ERROR: Image save nahi ho payi"
+                "OK: Image gallery ke Jarvis folder me save ho gayi."
+            } else {
+                val f = java.io.File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), safe)
+                f.writeBytes(bytes)
+                "OK: Image yahan save hui: " + f.absolutePath
+            }
+        } catch (e: Exception) { "ERROR: " + (e.message ?: "save failed") }
+    }
+
     @JavascriptInterface fun stopSpeak() { if (trusted) main.post { tts?.stop() } }
 
     @JavascriptInterface

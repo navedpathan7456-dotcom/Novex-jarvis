@@ -60,7 +60,7 @@ class BackgroundService : Service() {
         const val ENDPOINT = "https://wild-queen-d53d.navedpathan7456.workers.dev/"
         const val USE_GRAMMAR = true // wake detector only listens for "jarvis"; set false if wake never triggers
         const val ANSWER_AFTER_MS = 20000L // pick up an unanswered call after this long
-        const val CALL_MAX_MS = 75000L     // hang up after this long no matter what
+        const val CALL_MAX_MS = 180000L    // hang up after this long no matter what
         const val OWNER = "Naved"
         const val OWNER_HI = "नावेद"
         const val LANG = "en-IN" // speech recognition language (e.g. "hi-IN" for Hindi)
@@ -94,6 +94,9 @@ class BackgroundService : Service() {
     private var callTalk = false
     private var callTurns = 0
     private var csr: SpeechRecognizer? = null
+    private val callLog = ArrayList<Pair<String, String>>() // role to text
+    private var callSession = 0
+    private var callEar: CallAudio? = null
     private val wakeRe = Regex("\\b(jarvis|jarvish|jarwis|jarvas|jarvice|jervis)\\b|जार्?विस|जारविस|जरविस|जार्विश", RegexOption.IGNORE_CASE)
     private lateinit var pb: PhoneBridge
     private val am by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -137,7 +140,9 @@ class BackgroundService : Service() {
             .addAction(Notification.Action.Builder(android.R.drawable.ic_delete, "STOP", stop).build())
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(1, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(1, n)
+        } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         if (!running) {
             running = true
             wake = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "novex:bg").apply { acquire() }
@@ -326,6 +331,8 @@ class BackgroundService : Service() {
         callMsg = ""
         callTries = 0
         callTurns = 0
+        callLog.clear()
+        callSession++
         stopWake()
         try { sr?.cancel() } catch (_: Exception) {}
         try {
@@ -341,9 +348,13 @@ class BackgroundService : Service() {
         }
         callHandler.postDelayed({ endCallNow() }, CALL_MAX_MS)
         callHandler.postDelayed({
-            if (callMode) callSay("call_greet", if (callHindi)
-                "नमस्ते, मैं जार्विस बोल रहा हूँ, $OWNER_HI का एआई असिस्टेंट। वो अभी फ़ोन नहीं उठा सकते। कृपया अपना नाम और संदेश बताइए।"
-            else "Hello, this is Jarvis, $OWNER's A I assistant. He can't take your call right now. Please tell me your name and your message.")
+            if (!callMode) return@postDelayed
+            val hello = if (callHindi)
+                "नमस्ते! मैं जार्विस बोल रहा हूँ, $OWNER_HI सर का एआई असिस्टेंट। $OWNER_HI सर अभी बिज़ी हैं। अगर आपका कोई नोट या मैसेज है तो आप बता दीजिए, मैं $OWNER_HI सर को बता दूँगा।"
+            else "Hello! This is Jarvis, $OWNER sir's A I assistant. $OWNER sir is busy right now. If you have a message, please tell me and I will pass it on to him."
+            callLog.add("assistant" to hello)
+            JTts.mood = "happy"
+            callSay("call_greet", hello)
         }, 1200)
     }
 
@@ -361,22 +372,36 @@ class BackgroundService : Service() {
         }
     }
 
+    private fun bye() = if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI सर तक पहुँचा दूँगा। धन्यवाद, अपना ध्यान रखिए।" else "Alright, I will pass your message to $OWNER sir. Thank you, take care."
+
+    /** Android gives ordinary apps silence during a call; with the accessibility service on, we may record the mic ourselves. */
     private fun listenCaller() {
         if (!callMode) return
         callTries++
+        if (JarvisAccessibilityService.inst != null && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            val session = callSession
+            val ear = CallAudio()
+            callEar = ear
+            Thread {
+                val wav = ear.listen()
+                main.post {
+                    if (!callMode || session != callSession) return@post
+                    if (wav == null) failTry() else askCallAi(JSONObject().put("audio", wav))
+                }
+            }.start()
+        } else listenWithPhone()
+    }
+
+    /** Fallback: the phone's own speech recogniser. */
+    private fun listenWithPhone() {
         try { csr?.destroy() } catch (_: Exception) {}
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { callSay("call_bye", byeFail()); return }
         val r = SpeechRecognizer.createSpeechRecognizer(this)
         csr = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(b: Bundle?) {
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                if (t.isBlank()) failTry() else {
-                    callMsg = if (callMsg.isEmpty()) t else "$callMsg | $t"
-                    callTries = 0
-                    if (callTalk && callTurns < 3) { callTurns++; callAi(t) }
-                    else callSay("call_bye", if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI तक पहुँचा दूँगा। धन्यवाद।" else "Alright, I will pass your message to $OWNER. Thank you.")
-                }
+                val t = Hear.best(b)
+                if (t.isBlank()) failTry() else askCallAi(JSONObject().put("text", t))
             }
             override fun onError(e: Int) { failTry() }
             override fun onReadyForSpeech(p: Bundle?) {}
@@ -387,27 +412,37 @@ class BackgroundService : Service() {
             override fun onPartialResults(b: Bundle?) {}
             override fun onEvent(t: Int, b: Bundle?) {}
         })
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (callHindi) "hi-IN" else "en-IN")
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500)
-        r.startListening(i)
+        r.startListening(Hear.intent(if (callHindi) "hi-IN" else "en-IN"))
     }
 
-    private fun callAi(said: String) {
+    private fun historyJson(log: List<Pair<String, String>>): org.json.JSONArray {
+        val a = org.json.JSONArray()
+        for ((role, text) in log) a.put(JSONObject().put("role", role).put("content", text))
+        return a
+    }
+
+    private fun askCallAi(input: JSONObject) {
+        val session = callSession
+        input.put("history", historyJson(callLog)).put("lang", if (callHindi) "hi-IN" else "en-US")
         Thread {
-            val reply = try {
-                val lang = if (callHindi) "hi-IN" else "en-US"
-                val prompt = "You are Jarvis, $OWNER's AI phone assistant, talking to a caller on a live phone call because $OWNER cannot pick up. " +
-                    "Reply in one or two short spoken sentences in the caller's language, no lists, no emojis. If they leave a message, say you will pass it on. The caller said: " + said
-                val ctx = JSONObject().put("now", Date().toString()).put("timezone", TimeZone.getDefault().id)
-                val (code, body) = post("", JSONObject().put("message", prompt).put("language", lang).put("context", ctx))
-                if (code >= 400) "" else JSONObject(body).optString("response", "")
-            } catch (e: Exception) { "" }
+            val res = try {
+                val (code, body) = post("call", input)
+                if (code >= 400) null else JSONObject(body)
+            } catch (e: Exception) { null }
             main.post {
-                if (!callMode) return@post
-                if (reply.isBlank()) callSay("call_bye", if (callHindi) "ठीक है, मैं आपका संदेश $OWNER_HI तक पहुँचा दूँगा। धन्यवाद।" else "Alright, I will pass your message to $OWNER. Thank you.")
-                else callSay("call_reply", reply.take(250))
+                if (!callMode || session != callSession) return@post
+                if (res == null) { callSay("call_bye", bye()); return@post }
+                val heard = res.optString("heard")
+                val reply = res.optString("response")
+                if (heard.isBlank() || reply.isBlank()) { failTry(); return@post }
+                callLog.add("user" to heard)
+                callLog.add("assistant" to reply)
+                callMsg = if (callMsg.isEmpty()) heard else "$callMsg | $heard"
+                callTries = 0
+                callTurns++
+                JTts.mood = res.optString("mood", "calm")
+                val over = res.optBoolean("end") || callTurns >= 6
+                callSay(if (over) "call_bye" else "call_reply", if (callTurns >= 6 && !res.optBoolean("end")) bye() else reply.take(300))
             }
         }.start()
     }
@@ -417,10 +452,11 @@ class BackgroundService : Service() {
     private fun failTry() {
         if (!callMode) return
         if (callTries < 2) callSay("call_retry", if (callHindi) "माफ़ कीजिए, मैं सुन नहीं पाया। कृपया फिर से बताइए।" else "Sorry, I could not hear you. Please say it again.")
-        else callSay("call_bye", byeFail())
+        else callSay("call_bye", if (callMsg.isEmpty()) byeFail() else bye())
     }
 
     private fun endCallNow() {
+        callEar?.cancel()
         try { csr?.cancel() } catch (_: Exception) {}
         if (Build.VERSION.SDK_INT >= 28 && checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) {
             try { (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).endCall() } catch (_: Exception) {}
@@ -435,6 +471,9 @@ class BackgroundService : Service() {
         ringTimer = null
         try { csr?.destroy() } catch (_: Exception) {}
         csr = null
+        callEar?.cancel()
+        callEar = null
+        JTts.mood = "calm"
         try { tts?.stop() } catch (_: Exception) {}
         try { am.isSpeakerphoneOn = false } catch (_: Exception) {}
         tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -444,7 +483,8 @@ class BackgroundService : Service() {
         callTalk = false
         callTurns = 0
         callMsg = ""
-        if (wasAuto) postCallNote(number, msg)
+        if (wasAuto) saveCallNote(number, msg, ArrayList(callLog))
+        callSession++
         listenSoon(800)
     }
 
@@ -458,12 +498,25 @@ class BackgroundService : Service() {
         } catch (e: Exception) { null }
     }
 
+    /** Asks the server for a short note; if that fails the caller's own words are kept. */
+    private fun saveCallNote(num: String?, msg: String, log: List<Pair<String, String>>) {
+        Thread {
+            var note = msg
+            if (msg.isNotEmpty()) try {
+                val (code, body) = post("call", JSONObject().put("summary", true).put("history", historyJson(log)))
+                if (code < 400) note = JSONObject(body).optString("note").ifBlank { msg }
+            } catch (_: Exception) {}
+            main.post { postCallNote(num, note) }
+        }.start()
+    }
+
     private fun postCallNote(num: String?, msg: String) {
         val who = if (num.isNullOrBlank()) "Unknown number" else (lookupName(num) ?: num)
         val ch = "jarvis_calls"
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(ch, "Jarvis call assistant", NotificationManager.IMPORTANCE_DEFAULT))
         val body = if (msg.isEmpty()) "Jarvis picked up, but could not hear a message." else "Message: $msg"
+        CallNotes.addMessage(this, who, body)
         val n = Notification.Builder(this, ch)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle("Jarvis answered: $who")
@@ -542,6 +595,7 @@ class BackgroundService : Service() {
     }
 
     private fun execute(cmd: String) {
+        JTts.mood = "calm"
         val low = cmd.lowercase()
         if (Regex("^(stop listening|go to sleep|background band|so jao)").containsMatchIn(low)) {
             setOff(true)
@@ -603,7 +657,7 @@ class BackgroundService : Service() {
                 val ctx = JSONObject().put("now", Date().toString()).put("timezone", TimeZone.getDefault().id)
                 val (code, body) = post("", JSONObject().put("message", cmd).put("language", lang).put("context", ctx))
                 if (code == 401) "Please open the app and log in again."
-                else JSONObject(body).optString("response", "Sorry, I could not answer that.")
+                else JSONObject(body).also { JTts.mood = it.optString("mood", "calm") }.optString("response", "Sorry, I could not answer that.")
             } catch (e: Exception) { "I could not reach my server." }
             main.post { say(reply.take(400)) }
         }.start()
