@@ -645,9 +645,8 @@ function speak(text) {
   const selectedLang = $("lang").value || "en-US";
 
   utterance.lang = selectedLang;
-  const [r8, p8] = {happy:[0.98,0.98],excited:[1.06,1.08],playful:[1.0,1.04],proud:[0.93,0.92],sad:[0.82,0.74],concerned:[0.86,0.78]}[window.__mood] || [0.90,0.82];
-  utterance.rate = r8;
-  utterance.pitch = p8;
+  utterance.rate = 0.90;
+  utterance.pitch = 0.82;
   utterance.volume = 1;
 
   const voices = speechSynthesis.getVoices();
@@ -1027,7 +1026,7 @@ async function ai(message){
     if(r.status===401)jvLogout(true);if(!r.ok){let b="";try{b=(await r.json()).response||""}catch{}throw new Error("HTTP "+r.status+(b?": "+b:""))}
     const d=await r.json(),text=d.response||d.reply||d.message||d.text||"I received your command.";
     $("aiMetric").textContent=$("liveAI").textContent="ONLINE";$("aiModule").textContent="AI CONNECTED";
-    window.__mood=d.mood||"calm";reply(text);window.jvBadge&&window.jvBadge(d.mood);
+    reply(text);
   }catch(err){
     console.error(err);
     const msg=!navigator.onLine?"You appear to be offline. Local commands still work.":err.name==="AbortError"?"The AI took too long to respond. Please try again.":"AI server error ("+err.message+"). Local commands still work.";
@@ -2617,7 +2616,6 @@ const base=window.speak;
 const clean=t=>String(t).replace(/https?:\/\/\S+/g," link ").replace(/[*_#`~>|]/g," ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ").replace(/°C/g," degrees Celsius").replace(/%/g," percent").replace(/\s+/g," ").trim();
 window.speak=function(text){
   const t=clean(text);if(!t)return;
-  try{window.NovexPhone.setMood&&window.NovexPhone.setMood(window.__mood||"calm")}catch{}
   try{window.NovexPhone.speak(t,$("lang").value)}catch{return base(text)}
 };
 window.onNativeTts=s=>{
@@ -2643,10 +2641,10 @@ window.speak=async function(text){
   try{
     let u=cache.get(t);
     if(!u){
-      let b=null;const key=new Request("https://nx-voice.local/"+h32(t+"|"+$("lang").value+"|"+(window.__mood||"calm")));
+      let b=null;const key=new Request("https://nx-voice.local/"+h32(t+"|"+$("lang").value));
       try{const c=await caches.open("nx-voice");const hit=await c.match(key);if(hit)b=await hit.blob()}catch{}
       if(!b){
-        const r=await fetch(EP()+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok()},body:JSON.stringify({text:t,lang:$("lang").value,mood:window.__mood||"calm"})});
+        const r=await fetch(EP()+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok()},body:JSON.stringify({text:t,lang:$("lang").value})});
         if(!r.ok)throw new Error("tts "+r.status);b=await r.blob();if(!/audio/.test(b.type))throw new Error("not audio");
         try{const c=await caches.open("nx-voice");await c.put(key,new Response(b,{headers:{"content-type":"audio/mpeg"}}))}catch{}
       }
@@ -2888,89 +2886,6 @@ window.askJarvis=async m=>{
   }
   return prev(m);
 };
-})();
-</script>
-<script>
-/* PHOTO UPLOAD + IMAGE GENERATION + MOOD BADGE (worker routes /vision and /image) */
-(()=>{
-const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/");
-const FACE={happy:"😊",excited:"🤩",calm:"🙂",sad:"😔",concerned:"😟",playful:"😄",proud:"😎"};
-window.jvBadge=m=>{const l=$("chat").lastElementChild,s=l&&l.querySelector(".message-label");if(s&&FACE[m])s.textContent="NOVEX JARVIS "+FACE[m]};
-const st=document.createElement("style");
-st.textContent=".jv-pic{display:block;max-width:100%;max-height:320px;border-radius:12px;margin-top:8px}#jvPrev{display:flex;align-items:center;gap:10px;margin:8px 0}#jvPrev[hidden]{display:none}#jvPrev img{height:56px;border-radius:8px}";
-document.head.appendChild(st);
-
-const input=$("userInput"),row=input.parentElement;
-const file=document.createElement("input");file.type="file";file.accept="image/*";file.hidden=true;
-const add=document.createElement("button");add.type="button";add.className="btn";add.id="jvPhotoBtn";add.textContent="📷";add.title="Upload photo";add.setAttribute("aria-label","Upload photo");add.onclick=()=>file.click();
-const prev=document.createElement("div");prev.id="jvPrev";prev.hidden=true;prev.innerHTML='<img alt="Selected photo"><span>Photo ready</span><button type="button" class="btn">✕</button>';
-row.insertBefore(add,input);row.parentElement.insertBefore(prev,row);row.parentElement.appendChild(file);
-let pending=null,last=null;
-const clearPick=()=>{pending=null;prev.hidden=true;file.value=""};
-prev.querySelector("button").onclick=()=>{clearPick();last=null};
-$("clearBtn").addEventListener("click",()=>{clearPick();last=null});
-
-/* shrink the photo before upload (saves data, stays under the server limit) */
-const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85))};
-  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("bad image"))};im.src=u});
-file.onchange=async()=>{const f=file.files[0];if(!f)return;
-  try{pending=await shrink(f);prev.querySelector("img").src=pending;prev.hidden=false;input.focus()}
-  catch{clearPick();addMessage("Ye photo open nahi ho payi. JPG ya PNG try kijiye.","bot")}};
-
-function show(src,alt,download){
-  const m=$("chat").lastElementChild,i=document.createElement("img");i.className="jv-pic";i.alt=alt;
-  i.onload=()=>{$("chat").scrollTop=$("chat").scrollHeight};i.src=src;m.appendChild(i);
-  if(download){const b=document.createElement("button");b.type="button";b.className="msg-link";b.style.cssText="background:none;cursor:pointer";b.textContent="DOWNLOAD ↓";b.onclick=()=>save(src);m.appendChild(b)}
-}
-async function save(src){
-  const n=window.NovexPhone,name="jarvis-"+Date.now()+".jpg";
-  if(n){
-    if(!n.saveImage){addMessage("Boss, download ke liye nayi APK install kijiye.","bot");return}
-    addMessage(String(n.saveImage(src,name)).replace(/^(OK|ERROR): /,""),"bot");return;
-  }
-  const u=URL.createObjectURL(await(await fetch(src)).blob()),a=document.createElement("a");
-  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
-}
-async function post(path,body){
-  const r=await fetch(EP()+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(localStorage.getItem("nx_token")||"")},body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});
-  if(r.status===401&&window.jvLogout)jvLogout(true);
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.error||d.response||"HTTP "+r.status);
-  return d;
-}
-function say(text,mood){window.__mood=mood||"calm";addMessage(text,"bot");jvBadge(window.__mood);lastAIText=text;speak(text)}
-async function busy(label,job){
-  setStatus(label);$("aiMetric").textContent=$("liveAI").textContent="BUSY";
-  try{await job();$("aiMetric").textContent=$("liveAI").textContent="ONLINE";setStatus("SYSTEM READY")}
-  catch(e){console.error(e);$("aiMetric").textContent=$("liveAI").textContent="ERROR";addMessage("Boss, ye kaam nahi ho paya: "+e.message,"bot");setStatus("SYSTEM READY")}
-}
-const wantsImage=t=>!/prompt|kaise|how (to|do|can)|कैसे/i.test(t)&&(/^(jarvis[, ]+)?(draw|imagine)\s/i.test(t)||
-  (/\b(image|photo|picture|pic|tasveer|wallpaper|logo|poster)\b|इमेज|फोटो|तस्वीर/i.test(t)&&/\b(generate|create|make|draw|design|bana|banao|banado|banade|bna|bnao)\b|बनाओ|बना दो|बनादो/i.test(t)));
-const aboutPhoto=t=>/\b(is|iss|us|uss) (photo|image|pic|tasveer)\b|\b(isme|ismein|usme)\b|\b(this|that) (photo|image|picture|pic)\b|इस (फोटो|तस्वीर)|इसमें/i.test(t);
-
-const next=window.askJarvis;
-window.askJarvis=async m=>{
-  const t=String(m||"").trim();window.__mood="calm";
-  if(pending||(last&&aboutPhoto(t))){
-    const image=pending||last;last=image;clearPick();
-    return busy("LOOKING AT PHOTO",async()=>{const d=await post("vision",{image,message:t,language:$("lang").value,memoryId});say(d.response,d.mood)});
-  }
-  if(wantsImage(t)){
-    addMessage("Bana raha hoon Boss, thoda wait kijiye.","bot");
-    return busy("CREATING IMAGE",async()=>{const d=await post("image",{prompt:t,memoryId});say("Ye lijiye Boss, aapki image.","happy");show(d.image,d.prompt||t,true)});
-  }
-  return next(m);
-};
-
-/* allow sending a photo with or without text */
-window.sendTypedMessage=()=>{
-  const t=input.value.trim();if(!t&&!pending)return;input.value="";
-  addMessage(t||"Photo","user");if(pending)show(pending,"Uploaded photo");
-  askJarvis(t);
-};
-$("sendBtn").onclick=window.sendTypedMessage;
 })();
 </script>
 </body>
