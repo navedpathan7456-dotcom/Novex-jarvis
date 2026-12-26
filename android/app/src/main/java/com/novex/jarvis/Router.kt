@@ -100,8 +100,18 @@ object Router {
         return if (multi) "agent" to c else null
     }
 
+    /** "call mat karo", "torch mat jalao", "don't open..." must never trigger the action. */
+    fun negated(c: String): Boolean =
+        !ic("""\b(message|msg|sms|whats ?app|reply|type)\b""").containsMatchIn(c) &&
+        ic("""\b(?:mat|nahi|nahin)\s+(?:call|phone|karo|karna|kar|lagao|lagana|uthao|uthana|utha|kaato|kaatna|kaat|kholo|kholna|chalao|chalana|jalao|jalana|bajao)\b|^(?:jarvis )?(?:don'?t|do not(?! disturb))\b""").containsMatchIn(c)
+
     fun route(c0: String): Pair<String, String>? {
-        val c = c0.trim().trimEnd('.', '!', '?', ',')
+        val c = c0.trim().trimEnd('.', '!', '?', ',', '।')
+        if (negated(c)) return null
+        ic("""^(?:jarvis )?(?:(?:mujhe|muje) (\d{1,3}) (?:min|minute|minutes) (?:baad|me|mein) (?:call|phone) (?:karo|karna|kar do|kardo)|call me (?:in|after) (\d{1,3}) (?:min|mins|minute|minutes))$""").find(c)?.let {
+            return "jarvis_call" to (it.groupValues[1].ifEmpty { it.groupValues[2] } + "|")
+        }
+        ic("""^(?:jarvis )?($APPS) (?:kholo|khol do|open karo|open kar do|chalu karo)$""").find(c)?.let { return "open_app" to it.groupValues[1] }
         task(c)?.let { return it }
         ic("^(?:navigate to|directions? to|take me to) (.+)$|^(.+?) (?:ka rasta|ka route)(?: dikhao| batao)?$").find(c)?.let {
             val place = it.groupValues[1].ifEmpty { it.groupValues[2] }
@@ -118,18 +128,18 @@ object Router {
             val hasSec = Regex("""\d|sec|second""").containsMatchIn(low)
             val n = Regex("""(\d{1,3})\s*(?:sec\w*|second\w*|s\b)""").find(low)?.groupValues?.get(1)?.toIntOrNull()
                 ?: Regex("""\b(\d{1,3})\b""").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 10
-            val fwd = Regex("""\b(aage|age|agge|aagey|forward|skip|fast forward)\b""").containsMatchIn(low)
+            val fwd = Regex("""\b(aage|agge|aagey|forward|skip|fast forward)\b""").containsMatchIn(low)
             val back = Regex("""\b(peeche|piche|pichhe|pichche|pichhe|backward|rewind)\b""").containsMatchIn(low) ||
                 (Regex("""\bback\b""").containsMatchIn(low) && hasSec)
             if ((hasSec || low.length <= 24) && (fwd || back)) return (if (back) "seek_back" else "seek_fwd") to n.toString()
         }
 
         // ---- incoming call control ----
-        if (Regex("""(usse|isse|unse|us se|is se|un se)\s*baat\s*(karo|kar lo|kar do|karna|kardo)|talk to (him|her|them|the caller)|baat kar lo""", RegexOption.IGNORE_CASE).containsMatchIn(c))
+        if (Regex("""(usse|isse|unse|us se|is se|un se)\s*baat\s*(karo|kar lo|kar do|karna|kardo)|talk to (him|her|them|the caller)|^(?:jarvis )?baat kar lo$""", RegexOption.IGNORE_CASE).containsMatchIn(c))
             return "answer_talk" to ""
         if (Regex("""^(?:please )?(?:answer|pick up|accept|receive|attend)(?: the| this| that)?(?: incoming)?(?: call| phone)?$|(?:call|phone|fone)\s*(?:utha|uthao|utha lo|utha lena|utha do|receive kar|attend kar|pick up)|(?:utha|uthao|utha lo|utha do|utha lena)\s*(?:call|phone|fone)""", RegexOption.IGNORE_CASE).containsMatchIn(c))
             return "answer_call" to ""
-        if (Regex("""^(?:reject|decline|cut|hang ?up|end|disconnect)(?: the| this)?(?: call)?$|(?:call|phone|fone)\s*(?:kaat|kat|cut|reject|band|disconnect)(?:\s*(?:do|karo|kar do|dena))?|(?:kaat|kat)\s*(?:do|dena)(?:\s*(?:call|phone))?$""", RegexOption.IGNORE_CASE).containsMatchIn(c))
+        if (Regex("""^(?:reject|decline|cut|hang ?up|end|disconnect)(?: the| this)?(?: call)?$|(?:(?:call|phone|fone)\s*(?:kaat|kat|cut|reject|disconnect)|call\s*band)(?:\s*(?:do|karo|kar do|dena))?|(?:kaat|kat)\s*(?:do|dena)(?:\s*(?:call|phone))?$""", RegexOption.IGNORE_CASE).containsMatchIn(c))
             return "reject_call" to ""
         if (Regex("""who(?:'s| is) (?:calling|call(?:ing)? me)|kaun (?:call|phone|fone) kar raha|kiska (?:call|phone|fone) (?:aa raha|aaya|hai)|caller (?:kaun|who)""", RegexOption.IGNORE_CASE).containsMatchIn(c))
             return "who_calling" to ""

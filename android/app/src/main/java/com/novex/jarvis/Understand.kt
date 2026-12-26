@@ -38,7 +38,7 @@ object Understand {
     /** Returns (action, argument) or null when the sentence is just conversation / not understood. */
     fun parse(ctx: Context, text: String): Pair<String, String>? {
         val t = text.trim()
-        if (t.isEmpty() || t.length > 600) return null
+        if (t.isEmpty() || t.length > 600 || Router.negated(t)) return null
         if (Regex("""^(what|why|how|explain|define|tell me|write|translate)\b""", RegexOption.IGNORE_CASE).containsMatchIn(t)) return null
         return try {
             val (code, resp) = post(ctx, "intent", JSONObject().put("text", t), 20000)

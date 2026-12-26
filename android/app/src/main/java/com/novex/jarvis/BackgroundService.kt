@@ -441,8 +441,9 @@ class BackgroundService : Service() {
                 callTries = 0
                 callTurns++
                 JTts.mood = res.optString("mood", "calm")
-                val over = res.optBoolean("end") || callTurns >= 6
-                callSay(if (over) "call_bye" else "call_reply", if (callTurns >= 6 && !res.optBoolean("end")) bye() else reply.take(300))
+                val limit = if (callTalk) 6 else 1 // message mode: take one message, then say bye
+                val over = res.optBoolean("end") || callTurns >= limit
+                callSay(if (over) "call_bye" else "call_reply", if (callTurns >= limit && !res.optBoolean("end")) bye() else reply.take(300))
             }
         }.start()
     }
