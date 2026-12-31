@@ -2630,7 +2630,7 @@ $("stopBtn").addEventListener("click",()=>{try{window.NovexPhone.stopSpeak()}cat
 /* MY VOICE: Jarvis speaks in the owner's cloned voice (worker route /tts). Falls back to the device voice if the route is missing. */
 (()=>{
 const h32=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return (x>>>0).toString(36)+s.length};
-const old=window.speak,cache=new Map();let au=null,gen=0,off=0;
+const old=window.speak,cache=new Map();let au=null,gen=0,off=0,told=false;
 const EP=()=>AI_ENDPOINT.replace(/\/?$/,"/"),tok=()=>{try{return localStorage.getItem("nx_token")||""}catch{return""}};
 const stopAu=()=>{if(au){au.onended=null;au.pause();au=null;window.__nxAu=null}};
 window.speak=async function(text){
@@ -2644,8 +2644,13 @@ window.speak=async function(text){
       let b=null;const key=new Request("https://nx-voice.local/"+h32(t+"|"+$("lang").value));
       try{const c=await caches.open("nx-voice");const hit=await c.match(key);if(hit)b=await hit.blob()}catch{}
       if(!b){
-        const r=await fetch(EP()+"tts",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok()},body:JSON.stringify({text:t,lang:$("lang").value})});
-        if(!r.ok)throw new Error("tts "+r.status);b=await r.blob();if(!/audio/.test(b.type))throw new Error("not audio");
+        const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+        let r;
+        try{
+          r=await fetch(EP()+"tts",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok()},body:JSON.stringify({text:t,lang:$("lang").value})});
+          if(!r.ok){let w="";try{const j=await r.json();w=(j.error||"")+" "+String(j.details||"").slice(0,240)}catch{}throw new Error("tts "+r.status+" "+w)}
+          b=await r.blob();
+        }finally{clearTimeout(to)}if(!/audio/.test(b.type))throw new Error("not audio");
         try{const c=await caches.open("nx-voice");await c.put(key,new Response(b,{headers:{"content-type":"audio/mpeg"}}))}catch{}
       }
       u=URL.createObjectURL(b);cache.set(t,u);if(cache.size>40)cache.delete(cache.keys().next().value)}
@@ -2654,7 +2659,8 @@ window.speak=async function(text){
     au.onplay=()=>{setStatus("JARVIS SPEAKING...");$("voiceMetric").textContent="ACTIVE";$("liveVoice").textContent="ACTIVE"};
     au.onended=()=>{window.__nxAu=null;setStatus("SYSTEM READY");$("voiceMetric").textContent="READY";$("liveVoice").textContent="READY"};
     await au.play();
-  }catch(e){if(id===gen){off=Date.now()+(/429|501/.test(String(e&&e.message))?600000:15000);old(text)}}
+  }catch(e){if(id===gen){const why=String(e&&e.message);off=Date.now()+(/^tts (429|501)/.test(why)?600000:15000);old(text);
+    if(!told){told=true;addMessage("Boss, ElevenLabs voice nahi aayi, phone ki awaaz use kar raha hoon. Wajah: "+why,"bot")}}}
 };
 $("stopBtn").addEventListener("click",()=>{gen++;stopAu()});
 })();
