@@ -615,6 +615,12 @@ class PhoneBridge(private val ctx: Context, private val web: WebView?) {
             "agent_no" -> return Agent.no()
             "read_notes" -> { if (!Notes.connected) launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return Notes.read() }
             "reply" -> return Notes.reply(ctx, arg)
+            "announce_on" -> {
+                Notes.setAnnounce(ctx, true)
+                if (!Notes.connected) { launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return "OK: Boss, Notification access ON kijiye, phir message bol kar bataunga." }
+                return "OK: Boss, ab message aate hi bol kar bataunga."
+            }
+            "announce_off" -> { Notes.setAnnounce(ctx, false); return "OK: Boss, ab message bol kar nahi bataunga." }
             "routine" -> {
                 val time = SimpleDateFormat("h:mm a, EEEE d MMMM", Locale.getDefault()).format(Date())
                 val missed = recentCalls(3, true)?.filter { System.currentTimeMillis() - it.date < 86_400_000 }

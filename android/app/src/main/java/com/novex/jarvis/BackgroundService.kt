@@ -664,6 +664,17 @@ class BackgroundService : Service() {
         }.start()
     }
 
+    /** A new message arrived: wait if Jarvis is already talking or on a call, then speak it. */
+    fun announce(text: String, tries: Int = 0) { main.post {
+        if (callMode || ringing || speaking) {
+            if (tries < 10) main.postDelayed({ announce(text, tries + 1) }, 3000)
+            return@post
+        }
+        JTts.mood = "calm"
+        stopWake() // so Jarvis does not hear his own voice
+        say(text)
+    } }
+
     private fun say(text: String) {
         speaking = true
         try { sr?.cancel() } catch (_: Exception) {}

@@ -108,6 +108,9 @@ object Router {
     fun route(c0: String): Pair<String, String>? {
         val c = c0.trim().trimEnd('.', '!', '?', ',', '।')
         if (negated(c)) return null
+        ic("""^(?:jarvis )?(?:message|msg|messages) (?:bolna|sunana|batana|announce karna) (band|chalu|on|off)(?: karo| kar do| kardo)?$""").find(c)?.let {
+            return (if (it.groupValues[1].lowercase() in listOf("chalu", "on")) "announce_on" else "announce_off") to ""
+        }
         ic("""^(?:jarvis )?(?:(?:mujhe|muje) (\d{1,3}) (?:min|minute|minutes) (?:baad|me|mein) (?:call|phone) (?:karo|karna|kar do|kardo)|call me (?:in|after) (\d{1,3}) (?:min|mins|minute|minutes))$""").find(c)?.let {
             return "jarvis_call" to (it.groupValues[1].ifEmpty { it.groupValues[2] } + "|")
         }
