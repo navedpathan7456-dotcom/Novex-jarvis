@@ -672,7 +672,7 @@ class BackgroundService : Service() {
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.currentTimeMillis())
         // if the voice engine never reports "done", start listening again anyway
         val g = ++sayGen
-        main.postDelayed({ if (g == sayGen && speaking) { speaking = false; listenSoon(100) } }, 5000L + text.length * 100L)
+        main.postDelayed({ if (g == sayGen && speaking) { speaking = false; listenSoon(100) } }, 15000L + text.length * 100L)
     }
 
     private fun muteBeeps(on: Boolean) {

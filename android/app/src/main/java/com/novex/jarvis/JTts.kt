@@ -20,6 +20,7 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
         @Volatile var mood = "calm"
     }
 
+    private val cloud = CloudVoice(ctx.applicationContext)
     private var en: TextToSpeech? = null
     private var hi: TextToSpeech? = null
     private var enOk = false
@@ -103,7 +104,17 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
         }
     }
 
+    /** ElevenLabs first (through the worker); the phone voice is used only if that fails. */
     fun speak(text: CharSequence, mode: Int, params: Bundle?, id: String): Int {
+        try { en?.stop(); hi?.stop() } catch (_: Exception) {}
+        cloud.speak(text.toString(), mood, attrs,
+            onStart = { listener?.onStart(id) },
+            onDone = { listener?.onDone(id) },
+            onFail = { if (speakLocal(text, mode, params, id) != TextToSpeech.SUCCESS) listener?.onDone(id) })
+        return TextToSpeech.SUCCESS
+    }
+
+    private fun speakLocal(text: CharSequence, mode: Int, params: Bundle?, id: String): Int {
         val hindi = text.any { it in '\u0900'..'\u097F' }
         val t = (if (hindi && hi != null && hiOk) hi else en) ?: return TextToSpeech.ERROR
         if (hindi) t.setLanguage(Locale("hi", "IN")) else applyEn(t)
@@ -143,12 +154,14 @@ class JTts(ctx: Context, onInit: (Int) -> Unit) {
         (if (fellBack) " | NOTE: Sherpa engine could not start, using default" else "")
 
     fun stop(): Int {
+        cloud.stop()
         try { en?.stop() } catch (_: Exception) {}
         try { hi?.stop() } catch (_: Exception) {}
         return TextToSpeech.SUCCESS
     }
 
     fun shutdown() {
+        cloud.stop()
         try { en?.shutdown() } catch (_: Exception) {}
         try { hi?.shutdown() } catch (_: Exception) {}
     }

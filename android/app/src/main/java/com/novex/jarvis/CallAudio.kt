@@ -43,7 +43,7 @@ class CallAudio {
                 for (i in 0 until n) bytes.putShort(frame[i])
                 pcm.write(bytes.array())
                 if (level > maxOf(300.0, floor * 3)) { voiced++; quiet = 0 } else quiet++
-                if (voiced >= 3 && quiet >= 18) break // finished speaking
+                if (voiced >= 3 && quiet >= 12) break // finished speaking
                 if (voiced < 3 && total >= 80) break // 8 s of silence
             }
             if (cancelled || voiced < 3) null else Base64.encodeToString(wav(pcm.toByteArray(), rate), Base64.NO_WRAP)
